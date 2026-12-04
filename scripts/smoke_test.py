@@ -17,6 +17,7 @@ from sklearn.linear_model import Ridge
 from volforecast import diagnostics, eda, factors, metrics, models, plots
 from volforecast.clean import clean, coverage
 from volforecast.features import build_table, daily_measures, long_memory
+from volforecast.gbt import PooledGBT
 from volforecast.pipeline import walk_forward
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -69,6 +70,8 @@ def main() -> None:
         "per-stock HAR": models.PerStock(min_weeks=10), "pooled HAR": models.pooled_ols(models.HAR),
         "FE": models.FixedEffects(), "GARCH": models.Garch(returns, min_days=50, n_jobs=1),
         "ridge": models.linear(Ridge(alpha=10.0), models.HAR, heavy, ["sic2"]),
+        "trees": PooledGBT(objective="qlike", num_leaves=4, min_data_in_leaf=10, max_trees=20,
+                           holdout_weeks=4),
     }  # fmt: skip
     fc = {
         name: walk_forward(m, table, "2020-07-01", "2020-12-31", freq="QS")

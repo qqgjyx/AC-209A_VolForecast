@@ -14,6 +14,7 @@ dependencies = [
     "arch>=7",  # GARCH(1,1) baseline
     "gdown>=5",  # the shared data snapshot on Google Drive; preinstalled on Colab
     "gplearn>=0.4.3",  # factor evolution by genetic programming; tested with 0.4.3
+    "lightgbm>=4",  # gradient-boosted trees (Colab ships it)
     "matplotlib>=3.8",
     "numpy>=2",
     "pandas>=2.2",
