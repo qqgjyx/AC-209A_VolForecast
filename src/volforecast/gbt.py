@@ -1,7 +1,8 @@
-"""Pooled gradient-boosted trees (LightGBM)
+"""Pooled gradient-boosted trees (LightGBM).
+
 Pooled GBT: one model fit on every stock-week of a window.
 
-`PooledGBT` is a scikit-learn regressor with 
+`PooledGBT` is a scikit-learn regressor with
 `pipeline.walk_forward` for refitting, back-transform, and `metrics.compare` for scoring.
 It reads the feature blocks of `models.BLOCKS`, so a block added there reaches the trees.
 `drop_blocks` leaves blocks out, for Q2's drop-one-block refits.
@@ -21,7 +22,7 @@ Two training losses, both on the log target `y`:
   The raw score is the log of the expected variance, which lies above the mean log variance,
   so this model's MSE on logs is higher by design: compare it on QLIKE.
 
-The number of trees is chosen by early stopping on the last `holdout_weeks` of each training window, 
+The number of trees is chosen by early stopping on the last `holdout_weeks` of each training window,
 with the same 7-day embargo as `walk_forward` (`pipeline.fit_rows`).
 The model is then refit on the whole window with that many trees.
 -> no fit reads a row of the period it forecasts
@@ -73,7 +74,7 @@ def qlike(y: np.ndarray, log_var: np.ndarray) -> np.ndarray:
 def initial_score(y: np.ndarray, objective: str) -> float:
     """The best constant forecast under each loss: the score every tree adds to."""
     # argmin_c mean QLIKE(y, c) = log mean exp(y)
-    if objective == "qlike": 
+    if objective == "qlike":
         m = y.max()
         return float(m + np.log(np.mean(np.exp(y - m))))
     return float(y.mean())
