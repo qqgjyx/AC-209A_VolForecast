@@ -1,5 +1,8 @@
 %% Milestone 3 slides, group 38. Build: latexmk -pdf slides.tex
 %% Every number comes from numbers.tex, which ms3.ipynb writes.
+%% Frames 3-5 (Juntang) are read aloud as "to answer <title>, we plot <item 1>, we see <item 2>,
+%% so <item 3>"; a "%% Read:" comment above each gives the sentence. What they dropped is in the
+%% first backup frame.
 \documentclass[aspectratio=169,11pt]{beamer}
 \usepackage{booktabs}
 \usepackage{graphicx}
@@ -74,60 +77,63 @@
 %% =================================================================
 %% EDA
 %% =================================================================
-\begin{frame}{EDA: most of the variance is common to a week \speaker{Juntang}}
+%% Read: To answer whether volatility varies across stocks or across weeks, we plot the share of
+%% the target's variance explained by company means, week means, and both. We see that weeks
+%% explain 52% and companies 22%. So the baselines separate pooling from market information.
+\begin{frame}{EDA: does volatility vary across stocks or across weeks? \speaker{Juntang}}
   \begin{columns}[c]
-    \column{0.5\textwidth}
+    \column{0.6\textwidth}
     \includegraphics[width=\linewidth]{ms3_variance_decomposition.png}
-    \column{0.48\textwidth}
+    \column{0.38\textwidth}
     \small
-    \begin{itemize}\setlength\itemsep{0.6em}
-      \item \textbf{Log scale}: variance has skewness \skewVar{}, its log \skewLog{}. We fit the log; QLIKE gets
-            $e^{\hat y}$ times Duan's smearing factor.
-      \item \textbf{Week effects} explain \shareWeek{} of the target's variance, company effects
-            \shareStock{}, both \shareBoth{}.
-      \item \shareMissWeek{} of HAR's miss is common to a week; it tracks the change in VIX
-            ($r = \corrDVix$).
-      \item \textbf{So}: market information may matter as much as pooling. The baselines climb
-            Zhang et al.'s ladder~\citep{zhang2024commonality}: per stock, pooled, pooled + market.
+    \begin{itemize}\setlength\itemsep{1em}
+      \item Share of the target's variance explained by company means, week means, and both.
+      \item \textbf{Weeks explain \shareWeek{}}, companies \shareStock{}: most volatility is
+            common to all stocks in a week.
+      \item So the baselines separate pooling from market information: per-stock, pooled,
+            pooled + market~\citep{zhang2024commonality}.
     \end{itemize}
   \end{columns}
 \end{frame}
 
-\begin{frame}{EDA: factor research, the way a quant desk scores signals \speaker{Juntang}}
+%% Read: To answer which features rank stocks and which add to HAR, we plot each feature's rank IC
+%% with the target, left, and with HAR's miss, right. We see that volatility lags rank stocks best,
+%% and that HAR misses the last day and the weeks since earnings. So long memory, earnings timing
+%% and candle shapes are the blocks we expect to add to HAR.
+\begin{frame}{EDA: which features rank stocks, and which add to HAR? \speaker{Juntang}}
   \begin{columns}[c]
     \column{0.6\textwidth}
     \includegraphics[width=\linewidth]{ms3_factor_ic.png}
     \column{0.38\textwidth}
-    \footnotesize
-    \textbf{Rank IC}: correlation across stocks within a week, averaged over weeks~\citep{grinold2000active}.
-    \begin{itemize}\setlength\itemsep{0.4em}
-      \item \textbf{Left}: the quarterly lag ranks stocks best (IC \icQ{}, last week \icW{}).
-      \item \textbf{Right}, against HAR's miss: a high last day lands below HAR's forecast
-            (IC \icMissTopValue{}); weeks since earnings \icEarn{}: HAR cannot see the
-            earnings bump (\earnMiss{} in log variance).
-      \item \textbf{So}: long memory, earnings and candle factors are the blocks expected to add
+    \small
+    \begin{itemize}\setlength\itemsep{1em}
+      \item Rank IC~\citep{grinold2000active}: each feature's weekly rank correlation across
+            stocks with the target (left) and with HAR's miss (right).
+      \item Volatility lags rank stocks best (quarterly lag \icQ{}). \textbf{HAR misses} the last
+            day (\icMissTopValue{}) and weeks since earnings (\icEarn{}).
+      \item So long memory, earnings timing and candle shapes are the blocks we expect to add
             to HAR.
     \end{itemize}
   \end{columns}
 \end{frame}
 
-\begin{frame}{EDA: factors are stable, many, and can be evolved \speaker{Juntang}}
+%% Read: To answer whether these signals last and add up, we plot the top 12 factors' IC against
+%% HAR's miss, by year and in calm and stress weeks. We see that none flips sign in any year. So we
+%% combine them: a composite of 55 clusters and a formula evolved by genetic programming both keep
+%% their IC on validation.
+\begin{frame}{EDA: do these signals last, and do they add up? \speaker{Juntang}}
   \begin{columns}[c]
-    \column{0.47\textwidth}
-    \includegraphics[width=\linewidth]{ms3_factor_evolution.png}
-    \column{0.51\textwidth}
+    \column{0.56\textwidth}
+    \includegraphics[width=\linewidth,height=0.74\textheight,keepaspectratio]{ms3_factor_evolution.png}
+    \column{0.42\textwidth}
     \small
-    \begin{itemize}\setlength\itemsep{0.55em}
-      \item \textbf{Evolution over time}: none of the top 12 flips sign in any year 2005--2015.
-      \item \textbf{Multi-factor}: \nFactors{} factors form \nClusters{} clusters (Alpha158: \nClustersAlpha{}).
-            A composite of the cluster leaders has IC \compTrain{} in training and
-            \compValid{} on validation, against \singleTrain{} and \singleValid{} for the best
-            single factor.
-      \item \textbf{Factor evolution} by genetic programming~\citep{koza1992gp,stephens2026gplearn}:
-            the best formula is $\text{har}_q - \text{har}_d + \sqrt{\text{weeks since earnings}}$,
-            IC \evolvedTrain{} in training, \evolvedValid{} on validation.
-      \item \textbf{So}: many weak signals that add up out of sample: the case for a pooled model
-            on every block.
+    \begin{itemize}\setlength\itemsep{1em}
+      \item The top 12 factors' IC against HAR's miss, by year and in calm and stress weeks.
+      \item \textbf{None flips sign} in any year, 2005--2015.
+      \item So we combine them: on validation a \nClusters{}-cluster composite has IC
+            \compValid{} and a formula evolved by genetic
+            programming~\citep{koza1992gp,stephens2026gplearn} has \evolvedValid{}, against
+            \singleValid{} for the best single factor.
     \end{itemize}
   \end{columns}
 \end{frame}
@@ -367,6 +373,23 @@
 %% =================================================================
 %% Backup
 %% =================================================================
+\begin{frame}{Backup: EDA details behind slides 3--5}
+  \small
+  \begin{itemize}\setlength\itemsep{0.7em}
+    \item \textbf{Log scale}: variance has skewness \skewVar{}, its log \skewLog{}. We fit the log;
+          QLIKE gets $e^{\hat y}$ times Duan's smearing factor.
+    \item \textbf{Common miss}: \shareMissWeek{} of HAR's miss is common to a week; it tracks the
+          change in VIX ($r = \corrDVix$).
+    \item \textbf{Earnings}: HAR cannot see the earnings bump (\earnMiss{} in log variance).
+    \item \textbf{Multi-factor}: \nFactors{} factors form \nClusters{} clusters (Alpha158:
+          \nClustersAlpha{}). A composite of the cluster leaders has IC \compTrain{} in training and
+          \compValid{} on validation, against \singleTrain{} and \singleValid{} for the best single
+          factor.
+    \item \textbf{Evolved formula}: $\text{har}_q - \text{har}_d + \sqrt{\text{weeks since earnings}}$,
+          IC \evolvedTrain{} in training, \evolvedValid{} on validation.
+  \end{itemize}
+\end{frame}
+
 \begin{frame}{Backup: every model on the validation years}
   \begin{columns}[c]
     \column{0.5\textwidth}
