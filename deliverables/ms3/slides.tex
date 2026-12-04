@@ -2,10 +2,11 @@
 %% Every number comes from numbers.tex, which ms3.ipynb writes.
 %% Convention: a question title, then at most three items, read aloud as "to answer <title>, we
 %% plot <item 1>, we see <item 2>, so <item 3>"; a "%% Read:" comment above a frame gives its
-%% sentence. What the main frames dropped is in the first three backup frames.
-%% Speakers, each once and in order: Juntang 2-5 (recap, EDA), Simon 6-7 (baselines), Shuo 8-9
-%% (preprocessing, ridge and lasso), Ashley 10-11 (trees, her own text), Terry 12-13 (pipeline,
-%% next steps). 12 content frames for an 8 to 10 minute talk.
+%% sentence. What the main frames dropped is in the first four backup frames.
+%% Items are short phrases, two lines at most; the speaker supplies the linking words.
+%% Speakers, each once and in order: Juntang 2-4 (recap, EDA), Simon 5-6 (baselines), Shuo 7-8
+%% (preprocessing, ridge and lasso), Ashley 9-10 (trees, her own text), Terry 11-12 (pipeline,
+%% next steps). 11 content frames for an 8 to 10 minute talk.
 \documentclass[aspectratio=169,11pt]{beamer}
 \usepackage{array}
 \usepackage{booktabs}
@@ -43,23 +44,19 @@
 %% =================================================================
 %% Recap
 %% =================================================================
-%% Read: As a recap, we forecast next week's log variance of each S&P 500 stock. We ask whether
-%% pooled models beat HAR fit stock by stock, and which feature blocks carry the gain. The table
-%% has 473 thousand stock-weeks and 182 features. EDA reads the training years only, every model
-%% is scored on the same validation rows, and the test years stay sealed.
+%% Read: As a recap: we forecast next week's log variance for each S&P 500 stock. We ask whether
+%% pooled models beat per-stock HAR, and which features help. We fit on 2005 to 2015, compare
+%% models on 2016 to 2018, and keep the test years sealed.
 \begin{frame}{Recap: what do we forecast, and with what data? \speaker{Juntang}}
-  \begin{columns}[T]
-    \column{0.55\textwidth}
-    \begin{itemize}\setlength\itemsep{0.8em}
-      \item \textbf{Target}: next week's log variance of each S\&P 500 stock (Garman--Klass, from
-            daily prices).
-      \item \textbf{Question}: do pooled models (ridge, lasso, boosted trees) beat HAR fit stock
-            by stock, and which feature blocks carry the gain, in calm and in stress weeks?
-      \item \textbf{Data}: \nRows{} stock-weeks $\times$ \nFeatures{} features in 10 blocks, each
-            known at the Friday close; delisted stocks included.
+  \begin{columns}[c]
+    \column{0.5\textwidth}
+    \begin{itemize}\setlength\itemsep{1.2em}
+      \item \textbf{Target}: next week's log variance, per stock.
+      \item \textbf{Question}: do pooled models beat per-stock HAR? Which features help?
+      \item \textbf{Data}: \nRows{} stock-weeks, \nFeatures{} features.
     \end{itemize}
-    \column{0.42\textwidth}
-    \footnotesize
+    \column{0.44\textwidth}
+    \centering\footnotesize
     \begin{tikzpicture}[x=0.19cm, y=1cm]
       \fill[accent!25] (0,0) rectangle (11,0.5);
       \fill[accent!55] (11,0) rectangle (14,0.5);
@@ -71,13 +68,8 @@
       \node[below left, font=\scriptsize, inner xsep=1pt] at (11.6,0) {2016};
       \node[below right, font=\scriptsize, inner xsep=1pt] at (13.4,0) {2019};
       \node[below, font=\scriptsize] at (22,0) {2026};
-    \end{tikzpicture}\\[0.6em]
-    \small
-    \begin{itemize}\setlength\itemsep{0.5em}
-      \item EDA reads the \textbf{training years only}.
-      \item Every model is scored on the \textbf{same \nValid{} validation rows}.
-      \item The test years stay \textbf{sealed}.
-    \end{itemize}
+    \end{tikzpicture}\\[1em]
+    \normalsize Test years stay \textbf{sealed}.
   \end{columns}
 \end{frame}
 
@@ -85,62 +77,33 @@
 %% EDA
 %% =================================================================
 %% Read: To answer whether volatility varies across stocks or across weeks, we plot the share of
-%% the target's variance explained by company means, week means, and both. We see that weeks
-%% explain 52% and companies 22%. So the baselines separate pooling from market information.
+%% variance explained by company, by week, and by both. We see that weeks explain 52% and
+%% companies 22%. So we test pooling and market information separately.
 \begin{frame}{EDA: does volatility vary across stocks or across weeks? \speaker{Juntang}}
   \begin{columns}[c]
     \column{0.6\textwidth}
     \includegraphics[width=\linewidth]{ms3_variance_decomposition.png}
     \column{0.38\textwidth}
-    \small
-    \begin{itemize}\setlength\itemsep{1em}
-      \item Share of the target's variance explained by company means, week means, and both.
-      \item \textbf{Weeks explain \shareWeek{}}, companies \shareStock{}: most volatility is
-            common to all stocks in a week.
-      \item So the baselines separate pooling from market information: per-stock, pooled,
-            pooled + market~\citep{zhang2024commonality}.
+    \begin{itemize}\setlength\itemsep{1.4em}
+      \item Variance explained by company, week, both.
+      \item \textbf{Weeks \shareWeek{}}, companies \shareStock{}.
+      \item So: test pooling and market separately~\citep{zhang2024commonality}.
     \end{itemize}
   \end{columns}
 \end{frame}
 
-%% Read: To answer which features rank stocks and which add to HAR, we plot each feature's rank IC
-%% with the target, left, and with HAR's miss, right. We see that volatility lags rank stocks best,
-%% and that HAR misses the last day and the weeks since earnings. So long memory, earnings timing
-%% and candle shapes are the blocks we expect to add to HAR.
-\begin{frame}{EDA: which features rank stocks, and which add to HAR? \speaker{Juntang}}
+%% Read: To answer what HAR misses, we plot each feature's rank correlation with the target, left,
+%% and with HAR's error, right. We see that HAR misses the last day and earnings timing. So we add
+%% long memory, earnings and candle features.
+\begin{frame}{EDA: what does HAR miss? \speaker{Juntang}}
   \begin{columns}[c]
     \column{0.6\textwidth}
     \includegraphics[width=\linewidth]{ms3_factor_ic.png}
     \column{0.38\textwidth}
-    \small
-    \begin{itemize}\setlength\itemsep{1em}
-      \item Rank IC~\citep{grinold2000active}: each feature's weekly rank correlation across
-            stocks with the target (left) and with HAR's miss (right).
-      \item Volatility lags rank stocks best (quarterly lag \icQ{}). \textbf{HAR misses} the last
-            day (\icMissTopValue{}) and weeks since earnings (\icEarn{}).
-      \item So long memory, earnings timing and candle shapes are the blocks we expect to add
-            to HAR.
-    \end{itemize}
-  \end{columns}
-\end{frame}
-
-%% Read: To answer whether these signals last and add up, we plot the top 12 factors' IC against
-%% HAR's miss, by year and in calm and stress weeks. We see that none flips sign in any year. So we
-%% combine them: a composite of 55 clusters and a formula evolved by genetic programming both keep
-%% their IC on validation.
-\begin{frame}{EDA: do these signals last, and do they add up? \speaker{Juntang}}
-  \begin{columns}[c]
-    \column{0.56\textwidth}
-    \includegraphics[width=\linewidth,height=0.74\textheight,keepaspectratio]{ms3_factor_evolution.png}
-    \column{0.42\textwidth}
-    \small
-    \begin{itemize}\setlength\itemsep{1em}
-      \item The top 12 factors' IC against HAR's miss, by year and in calm and stress weeks.
-      \item \textbf{None flips sign} in any year, 2005--2015.
-      \item So we combine them: on validation a \nClusters{}-cluster composite has IC
-            \compValid{} and a formula evolved by genetic
-            programming~\citep{koza1992gp,stephens2026gplearn} has \evolvedValid{}, against
-            \singleValid{} for the best single factor.
+    \begin{itemize}\setlength\itemsep{1.4em}
+      \item Rank IC~\citep{grinold2000active} with the target (left) and with HAR's error (right).
+      \item \textbf{HAR misses} the last day and earnings timing.
+      \item So: add long memory, earnings, candle features.
     \end{itemize}
   \end{columns}
 \end{frame}
@@ -170,30 +133,25 @@
 
   \small
   \begin{itemize}\setlength\itemsep{0.7em}
-    \item \textbf{Trained}: each validation year 2016--2018 is forecast by a refit on all earlier
-          rows, with a 7-day embargo.
-    \item \textbf{Scored}: QLIKE~\citep{patton2011qlike} on the variance and MSE on the log, with a
-          Diebold--Mariano test~\citep{harvey1997dm} against per-stock HAR.
+    \item \textbf{Trained}: refit each year on all earlier rows, 7-day embargo.
+    \item \textbf{Scored}: QLIKE~\citep{patton2011qlike}, MSE, Diebold--Mariano
+          test~\citep{harvey1997dm} against per-stock HAR.
   \end{itemize}
 \end{frame}
 
 %% Read: To answer whether pooling beats per-stock HAR, we plot the validation QLIKE of each
 %% baseline against per-stock HAR. We see that pooling alone changes nothing, and that adding
-%% market volatility cuts QLIKE by 2.0%, significant at 5%. So pooling pays through what stocks
-%% share, and per-stock HAR is the benchmark to beat.
+%% market volatility cuts QLIKE by 2.0%, significant at 5%. So pooling pays through the market.
 \begin{frame}{Baseline results: does pooling beat per-stock HAR? \speaker{Simon}}
   \begin{columns}[c]
     \column{0.6\textwidth}
     \includegraphics[width=\linewidth]{ms3_baselines.png}
     \column{0.38\textwidth}
-    \small
-    \begin{itemize}\setlength\itemsep{1em}
-      \item Validation QLIKE of each baseline against per-stock HAR (QLIKE \qlikeHar{}, MSE
-            \mseHar{}).
-      \item Pooling alone changes nothing (\qPooled{}, $p = \pPooled$). \textbf{With market
-            volatility: \qPooledMarket{}} ($p = \pPooledMarket$). GARCH is \qGarch{} worse.
-      \item So pooling pays through what stocks share~\citep{zhang2024commonality}; per-stock HAR
-            is the benchmark to beat.
+    \begin{itemize}\setlength\itemsep{1.4em}
+      \item Validation QLIKE against per-stock HAR.
+      \item Pooling alone: \qPooled{}. \textbf{With market: \qPooledMarket{}}
+            ($p = \pPooledMarket$).
+      \item So: pooling pays through the market.
     \end{itemize}
   \end{columns}
 \end{frame}
@@ -225,20 +183,16 @@
 
 %% Read: To answer whether a model on every feature beats HAR, we plot ridge on validation, adding
 %% one feature block at a time. We see that with all ten blocks ridge cuts QLIKE by 15.5% and lasso
-%% by 15.6%. So earnings, long memory, market and Alpha158 carry the gain, and Q2 will drop one
-%% block at a time.
+%% by 15.6%. So earnings, long memory and market carry the gain.
 \begin{frame}{Ridge and lasso: does a model on every feature beat HAR? \speaker{Shuo}}
   \begin{columns}[c]
     \column{0.6\textwidth}
     \includegraphics[width=\linewidth]{ms3_blocks.png}
     \column{0.38\textwidth}
-    \small
-    \begin{itemize}\setlength\itemsep{1em}
-      \item Ridge on validation, adding one feature block at a time: QLIKE against per-stock HAR.
-      \item \textbf{All ten blocks: \qRidge{}}; lasso \qLasso{}, keeping \lassoKept{} of
-            \lassoInputs{} inputs. Penalties chosen on validation.
-      \item So earnings, long memory, market and Alpha158 carry the gain. The order matters, so
-            Q2 will drop one block at a time.
+    \begin{itemize}\setlength\itemsep{1.4em}
+      \item Ridge, adding one feature block at a time.
+      \item \textbf{All blocks: \qRidge{}}; lasso \qLasso{}.
+      \item So: earnings, long memory and market carry the gain.
     \end{itemize}
   \end{columns}
 \end{frame}
@@ -371,7 +325,7 @@
 %% =================================================================
 %% Backup
 %% =================================================================
-\begin{frame}{Backup: EDA details behind slides 3--5}
+\begin{frame}{Backup: EDA details behind slides 3--4}
   \small
   \begin{itemize}\setlength\itemsep{0.7em}
     \item \textbf{Log scale}: variance has skewness \skewVar{}, its log \skewLog{}. We fit the log;
@@ -386,6 +340,23 @@
     \item \textbf{Evolved formula}: $\text{har}_q - \text{har}_d + \sqrt{\text{weeks since earnings}}$,
           IC \evolvedTrain{} in training, \evolvedValid{} on validation.
   \end{itemize}
+\end{frame}
+
+\begin{frame}{Backup: do the EDA signals last, and do they add up?}
+  \begin{columns}[c]
+    \column{0.56\textwidth}
+    \includegraphics[width=\linewidth,height=0.74\textheight,keepaspectratio]{ms3_factor_evolution.png}
+    \column{0.42\textwidth}
+    \small
+    \begin{itemize}\setlength\itemsep{1em}
+      \item The top 12 factors' IC against HAR's miss, by year and in calm and stress weeks.
+      \item \textbf{None flips sign} in any year, 2005--2015.
+      \item So we combine them: on validation a \nClusters{}-cluster composite has IC
+            \compValid{} and a formula evolved by genetic
+            programming~\citep{koza1992gp,stephens2026gplearn} has \evolvedValid{}, against
+            \singleValid{} for the best single factor.
+    \end{itemize}
+  \end{columns}
 \end{frame}
 
 \begin{frame}{Backup: baseline details}
