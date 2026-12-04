@@ -1,9 +1,13 @@
 %% Milestone 3 slides, group 38. Build: latexmk -pdf slides.tex
 %% Every number comes from numbers.tex, which ms3.ipynb writes.
-%% Frames 3-5 (Juntang) are read aloud as "to answer <title>, we plot <item 1>, we see <item 2>,
-%% so <item 3>"; a "%% Read:" comment above each gives the sentence. What they dropped is in the
-%% first backup frame.
+%% Convention: a question title, then at most three items, read aloud as "to answer <title>, we
+%% plot <item 1>, we see <item 2>, so <item 3>"; a "%% Read:" comment above a frame gives its
+%% sentence. What the main frames dropped is in the first three backup frames.
+%% Speakers, each once and in order: Juntang 2-5 (recap, EDA), Simon 6-7 (baselines), Shuo 8-9
+%% (preprocessing, ridge and lasso), Ashley 10-11 (trees, her own text), Terry 12-13 (pipeline,
+%% next steps). 12 content frames for an 8 to 10 minute talk.
 \documentclass[aspectratio=169,11pt]{beamer}
+\usepackage{array}
 \usepackage{booktabs}
 \usepackage{graphicx}
 \usepackage[numbers,sort&compress]{natbib}
@@ -39,19 +43,21 @@
 %% =================================================================
 %% Recap
 %% =================================================================
-\begin{frame}{Where Milestone 2 left us \speaker{Ashley}}
+%% Read: As a recap, we forecast next week's log variance of each S&P 500 stock. We ask whether
+%% pooled models beat HAR fit stock by stock, and which feature blocks carry the gain. The table
+%% has 473 thousand stock-weeks and 182 features. EDA reads the training years only, every model
+%% is scored on the same validation rows, and the test years stay sealed.
+\begin{frame}{Recap: what do we forecast, and with what data? \speaker{Juntang}}
   \begin{columns}[T]
     \column{0.55\textwidth}
-    \textbf{Question}: for each S\&P 500 stock and week, forecast next week's log variance
-    (Garman--Klass, from daily prices).
-    \begin{enumerate}\setlength\itemsep{0.3em}
-      \item \textbf{Accuracy}: do pooled models (ridge, lasso, then boosted trees) beat HAR
-            fit stock by stock? QLIKE, MSE, Diebold--Mariano at 5\%.
-      \item \textbf{Attribution}: which feature blocks carry the gain, in calm and in stress weeks?
-    \end{enumerate}
-    \vspace{0.3em}
-    \textbf{Data}: \nRows{} stock-weeks $\times$ \nFeatures{} features in 10 blocks, each known at the
-    Friday close; delisted stocks included.
+    \begin{itemize}\setlength\itemsep{0.8em}
+      \item \textbf{Target}: next week's log variance of each S\&P 500 stock (Garman--Klass, from
+            daily prices).
+      \item \textbf{Question}: do pooled models (ridge, lasso, boosted trees) beat HAR fit stock
+            by stock, and which feature blocks carry the gain, in calm and in stress weeks?
+      \item \textbf{Data}: \nRows{} stock-weeks $\times$ \nFeatures{} features in 10 blocks, each
+            known at the Friday close; delisted stocks included.
+    \end{itemize}
     \column{0.42\textwidth}
     \footnotesize
     \begin{tikzpicture}[x=0.19cm, y=1cm]
@@ -66,10 +72,11 @@
       \node[below right, font=\scriptsize, inner xsep=1pt] at (13.4,0) {2019};
       \node[below, font=\scriptsize] at (22,0) {2026};
     \end{tikzpicture}\\[0.6em]
-    \begin{itemize}\setlength\itemsep{0.3em}
-      \item \textbf{This milestone} reads train and validation only; the test years stay sealed.
-      \item EDA that drives a choice uses \textbf{training years only}.
+    \small
+    \begin{itemize}\setlength\itemsep{0.5em}
+      \item EDA reads the \textbf{training years only}.
       \item Every model is scored on the \textbf{same \nValid{} validation rows}.
+      \item The test years stay \textbf{sealed}.
     \end{itemize}
   \end{columns}
 \end{frame}
@@ -138,36 +145,15 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{EDA decides the preprocessing \speaker{Shuo}}
-  \begin{columns}[c]
-    \column{0.4\textwidth}
-    \includegraphics[width=\linewidth]{ms3_har_linearity.png}
-    \column{0.58\textwidth}
-    \footnotesize
-    \begin{tabular}{@{}p{0.47\linewidth}p{0.47\linewidth}@{}}
-      \toprule
-      \textbf{Finding} (training years) & \textbf{Decision} \\
-      \midrule
-      target linear in each lag, slope $<1$ & linear HAR baselines; add \texttt{har\_q}, \texttt{har\_y} \\
-      \addlinespace
-      \nHeavy{} of \nNumeric{} features: excess kurtosis $> 10$ & map them to normal scores by rank \\
-      \addlinespace
-      range estimators correlate 0.96--0.99; VIX and 3-month VIX 0.98 & ridge and lasso, not OLS; ablation by block \\
-      \addlinespace
-      3-month VIX missing until 12/2007; no earnings data for delisted firms & impute 0, add a missing flag \\
-      \addlinespace
-      one stress week in validation & report validation by VIX level \\
-      \bottomrule
-    \end{tabular}\\[0.4em]
-    All preprocessing is fit inside each training window (a scikit-learn \texttt{Pipeline}).
-  \end{columns}
-\end{frame}
-
 %% =================================================================
 %% Baselines
 %% =================================================================
-\begin{frame}{Baseline models: HAR fit three ways \speaker{Simon}}
-  \footnotesize\setlength\tabcolsep{4pt}
+%% Read: To answer which baselines we use and how they are trained and scored, we list them: HAR
+%% fit three ways, next to the mean model and GARCH. Each validation year is forecast by a refit
+%% on all earlier rows, with a 7-day embargo. We score by QLIKE and MSE, with a Diebold-Mariano
+%% test against per-stock HAR.
+\begin{frame}{Baselines: which models, and how are they trained and scored? \speaker{Simon}}
+  \footnotesize\setlength\tabcolsep{3pt}
   \begin{tabular}{@{}llll@{}}
     \toprule
     \textbf{Model} & \textbf{Inputs} & \textbf{Fit} & \textbf{Role} \\
@@ -180,56 +166,79 @@
     GARCH(1,1)~\citep{bollerslev1986garch} & daily returns & MLE per company & classic model \\
     \bottomrule
   \end{tabular}
-  \vspace{0.8em}
-  \begin{columns}[T]
-    \column{0.5\textwidth}
-    \textbf{Training and validation}
-    \begin{itemize}\setlength\itemsep{0.2em}
-      \item each year 2016--2018 is forecast by a refit on all earlier rows
-      \item 7-day embargo: a training target never reaches the forecast year
-      \item the last 2018 Friday forecasts 2019, so it is a test row
-      \item \ownFit{} of validation rows get their company's own HAR
-    \end{itemize}
-    \column{0.48\textwidth}
-    \textbf{Metrics}
-    \begin{itemize}\setlength\itemsep{0.2em}
-      \item QLIKE~\citep{patton2011qlike} on the variance: robust to a noisy proxy
-      \item MSE on the log variance
-      \item DM test on weekly mean losses, Newey--West, HLN correction~\citep{harvey1997dm}
-    \end{itemize}
-  \end{columns}
+  \vspace{1em}
+
+  \small
+  \begin{itemize}\setlength\itemsep{0.7em}
+    \item \textbf{Trained}: each validation year 2016--2018 is forecast by a refit on all earlier
+          rows, with a 7-day embargo.
+    \item \textbf{Scored}: QLIKE~\citep{patton2011qlike} on the variance and MSE on the log, with a
+          Diebold--Mariano test~\citep{harvey1997dm} against per-stock HAR.
+  \end{itemize}
 \end{frame}
 
-\begin{frame}{Baseline results: market information is what pooling adds \speaker{Simon}}
+%% Read: To answer whether pooling beats per-stock HAR, we plot the validation QLIKE of each
+%% baseline against per-stock HAR. We see that pooling alone changes nothing, and that adding
+%% market volatility cuts QLIKE by 2.0%, significant at 5%. So pooling pays through what stocks
+%% share, and per-stock HAR is the benchmark to beat.
+\begin{frame}{Baseline results: does pooling beat per-stock HAR? \speaker{Simon}}
   \begin{columns}[c]
-    \column{0.55\textwidth}
+    \column{0.6\textwidth}
     \includegraphics[width=\linewidth]{ms3_baselines.png}
-    \column{0.43\textwidth}
+    \column{0.38\textwidth}
     \small
-    \begin{itemize}\setlength\itemsep{0.6em}
-      \item \textbf{Per-stock HAR} is a strong benchmark: QLIKE \qlikeHar{}, MSE \mseHar{}.
-            GARCH is \qGarch{} worse, the mean model \qStockMean{}.
-      \item \textbf{Pooling alone} changes nothing: \qPooled{} ($p = \pPooled$).
-      \item \textbf{Pooled HAR + market}: \qPooledMarket{} QLIKE ($p = \pPooledMarket$),
-            \mPooledMarket{} MSE. Significant at 5\%.
-      \item As in~\citet{zhang2024commonality}: pooling pays through what stocks share.
+    \begin{itemize}\setlength\itemsep{1em}
+      \item Validation QLIKE of each baseline against per-stock HAR (QLIKE \qlikeHar{}, MSE
+            \mseHar{}).
+      \item Pooling alone changes nothing (\qPooled{}, $p = \pPooled$). \textbf{With market
+            volatility: \qPooledMarket{}} ($p = \pPooledMarket$). GARCH is \qGarch{} worse.
+      \item So pooling pays through what stocks share~\citep{zhang2024commonality}; per-stock HAR
+            is the benchmark to beat.
     \end{itemize}
   \end{columns}
 \end{frame}
 
-\begin{frame}{A first pooled model on every block: ridge and lasso \speaker{Shuo}}
+%% =================================================================
+%% Pooled models on every feature
+%% =================================================================
+%% Read: To answer what the features need before a pooled linear model, we list three findings
+%% from the training years and what each decides: heavy tails, so normal scores; near-duplicate
+%% features, so ridge and lasso; missing values, so a fill and a flag. All of it is fit inside
+%% each training window.
+\begin{frame}{EDA: what do the features need before a pooled linear model? \speaker{Shuo}}
+  \centering
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.54\textwidth}>{\raggedright\arraybackslash}p{0.4\textwidth}@{}}
+    \toprule
+    \textbf{Finding} (training years) & \textbf{Decision} \\
+    \midrule
+    \nHeavy{} of \nNumeric{} features: excess kurtosis $> 10$ & normal scores by rank \\
+    \addlinespace[0.8em]
+    range estimators correlate 0.96--0.99; VIX and 3-month VIX 0.98 & ridge and lasso, not OLS; ablation by block \\
+    \addlinespace[0.8em]
+    3-month VIX missing until 12/2007; no earnings data for delisted firms & impute 0, add a missing flag \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{1.2em}
+  All of it is fit inside each training window (a scikit-learn \texttt{Pipeline}).
+\end{frame}
+
+%% Read: To answer whether a model on every feature beats HAR, we plot ridge on validation, adding
+%% one feature block at a time. We see that with all ten blocks ridge cuts QLIKE by 15.5% and lasso
+%% by 15.6%. So earnings, long memory, market and Alpha158 carry the gain, and Q2 will drop one
+%% block at a time.
+\begin{frame}{Ridge and lasso: does a model on every feature beat HAR? \speaker{Shuo}}
   \begin{columns}[c]
-    \column{0.58\textwidth}
+    \column{0.6\textwidth}
     \includegraphics[width=\linewidth]{ms3_blocks.png}
-    \column{0.4\textwidth}
+    \column{0.38\textwidth}
     \small
-    \begin{itemize}\setlength\itemsep{0.5em}
-      \item \textbf{Ridge} ($\alpha = \ridgeAlpha$): \qRidge{} QLIKE, \mRidge{} MSE;
-            \textbf{lasso} ($\alpha = \lassoAlpha$): \qLasso{}, keeps \lassoKept{} of
-            \lassoInputs{} inputs. Penalty chosen on validation.
-      \item \textbf{Blocks}: long memory \stepLong{}, + market \stepMarket{},
-            + earnings \stepEarnings{} (the largest step), + Alpha158 \stepAlpha{}.
-      \item Order matters: Q2 will drop one block at a time.
+    \begin{itemize}\setlength\itemsep{1em}
+      \item Ridge on validation, adding one feature block at a time: QLIKE against per-stock HAR.
+      \item \textbf{All ten blocks: \qRidge{}}; lasso \qLasso{}, keeping \lassoKept{} of
+            \lassoInputs{} inputs. Penalties chosen on validation.
+      \item So earnings, long memory, market and Alpha158 carry the gain. The order matters, so
+            Q2 will drop one block at a time.
     \end{itemize}
   \end{columns}
 \end{frame}
@@ -282,27 +291,14 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{Where the models do well and where they do poorly \speaker{Terry}}
-  \begin{columns}[c]
-    \column{0.55\textwidth}
-    \includegraphics[width=\linewidth]{ms3_by_vix.png}\\[0.2em]
-    \includegraphics[width=\linewidth]{ms3_cumulative_gain.png}
-    \column{0.43\textwidth}
-    \footnotesize
-    \textbf{Well}
-    \begin{itemize}\setlength\itemsep{0.2em}
-      \item earnings weeks: HAR's QLIKE \earnHar{} (\noEarnHar{} otherwise); ridge \earnRidge{}
-      \item every volatility quintile; the gain builds up steadily over the three years
-      \item calibrated: Mincer--Zarnowitz slope \mzRidge{} (HAR \mzHar{}), $R^2$ \rRidge{} vs \rHar{}
-    \end{itemize}
-    \textbf{Poorly}
-    \begin{itemize}\setlength\itemsep{0.2em}
-      \item VIX $\ge 20$ (\nHighVix{} rows): ridge \highVixRidge{} $\approx$ HAR + market \highVixMarket{}: ten blocks, no better than two inputs
-      \item firms without SEC earnings data (survivorship): the earnings block changes QLIKE by only \leakBound{} there
-    \end{itemize}
-  \end{columns}
-\end{frame}
-\begin{frame}{The modeling pipeline for the final models \speaker{Terry}}
+%% =================================================================
+%% Pipeline
+%% =================================================================
+%% Read: To answer how the final models are trained and evaluated, we draw the pipeline: one
+%% table, split by week, a walk-forward refit each year with a 7-day embargo, preprocessing fit
+%% inside each window, the models, the back-transform, the same evaluation, and the test years
+%% read once. Below are what we tune on validation and what we assume.
+\begin{frame}{Pipeline: how are the final models trained and evaluated? \speaker{Terry}}
   \centering
   \begin{tikzpicture}[font=\footnotesize, node distance=0.28cm and 0.35cm,
       box/.style={draw=accent, fill=accent!8, rounded corners=2pt, align=center, inner sep=4pt,
@@ -344,7 +340,9 @@
 %% =================================================================
 %% Next steps
 %% =================================================================
-\begin{frame}{Next steps and questions for you \speaker{Ashley}}
+%% Read: For the final models each of us owns one piece, listed on the left. And we have four
+%% questions for you, on the right.
+\begin{frame}{Next steps and questions for you \speaker{Terry}}
   \begin{columns}[T]
     \column{0.5\textwidth}
     \textbf{Final models} (proposed owners)
@@ -388,6 +386,45 @@
     \item \textbf{Evolved formula}: $\text{har}_q - \text{har}_d + \sqrt{\text{weeks since earnings}}$,
           IC \evolvedTrain{} in training, \evolvedValid{} on validation.
   \end{itemize}
+\end{frame}
+
+\begin{frame}{Backup: baseline details}
+  \begin{columns}[c]
+    \column{0.4\textwidth}
+    \includegraphics[width=\linewidth]{ms3_har_linearity.png}
+    \column{0.58\textwidth}
+    \small
+    \begin{itemize}\setlength\itemsep{0.6em}
+      \item The target is linear in each lag, with slope $<1$: linear HAR baselines, and the long
+            lags \texttt{har\_q} and \texttt{har\_y} are added.
+      \item The last 2018 Friday forecasts 2019, so it is a test row. \ownFit{} of validation rows
+            get their company's own HAR.
+      \item QLIKE is robust to a noisy variance proxy. The DM test uses weekly mean losses,
+            Newey--West errors and the HLN correction.
+      \item One stress week in validation, so results are reported by VIX level.
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Backup: where the models do well and where they do poorly}
+  \begin{columns}[c]
+    \column{0.55\textwidth}
+    \includegraphics[width=\linewidth]{ms3_by_vix.png}\\[0.2em]
+    \includegraphics[width=\linewidth]{ms3_cumulative_gain.png}
+    \column{0.43\textwidth}
+    \footnotesize
+    \textbf{Well}
+    \begin{itemize}\setlength\itemsep{0.2em}
+      \item earnings weeks: HAR's QLIKE \earnHar{} (\noEarnHar{} otherwise); ridge \earnRidge{}
+      \item every volatility quintile; the gain builds up steadily over the three years
+      \item calibrated: Mincer--Zarnowitz slope \mzRidge{} (HAR \mzHar{}), $R^2$ \rRidge{} vs \rHar{}
+    \end{itemize}
+    \textbf{Poorly}
+    \begin{itemize}\setlength\itemsep{0.2em}
+      \item VIX $\ge 20$ (\nHighVix{} rows): ridge \highVixRidge{} $\approx$ HAR + market \highVixMarket{}: ten blocks, no better than two inputs
+      \item firms without SEC earnings data (survivorship): the earnings block changes QLIKE by only \leakBound{} there
+    \end{itemize}
+  \end{columns}
 \end{frame}
 
 \begin{frame}{Backup: every model on the validation years}
