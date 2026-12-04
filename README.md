@@ -28,6 +28,8 @@ cd AC-209A_VolForecast
 uv sync            # or: pip install -e ".[notebook]"
 ```
 
+LightGBM needs the OpenMP runtime: `brew install libomp` if `import lightgbm` fails.
+
 Keys are needed only to refetch the data (`BUCKET_ID=""`), in `.env` (git-ignored):
 `ALPACA_API_KEY_ID` and `ALPACA_API_SECRET_KEY` from a free Alpaca paper-trading account,
 `SEC_USER_AGENT="Your Name your@email"` for SEC EDGAR, and for CRSP a WRDS account (`WRDS_USERNAME`,
@@ -65,6 +67,7 @@ AC-209A_VolForecast/
 │   ├── eda.py              # split summary, tails, variance decomposition, binned means
 │   ├── factors.py          # rank IC, ICIR, clusters, composite, gplearn factor evolution
 │   ├── models.py           # per-stock / pooled / fixed-effects HAR, GARCH, ridge-lasso pipeline
+│   ├── gbt.py              # pooled gradient-boosted trees (LightGBM), L2 or QLIKE loss
 │   ├── metrics.py          # QLIKE, MSE, Diebold-Mariano (statsmodels), Mincer-Zarnowitz
 │   └── plots.py            # the figures in images/
 ├── scripts/

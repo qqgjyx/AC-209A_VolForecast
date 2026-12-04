@@ -228,6 +228,54 @@
   \end{columns}
 \end{frame}
 
+\begin{frame}{Gradient-boosted trees: setup and tuning \speaker{Ashley}}
+  \begin{columns}[c]
+    \column{0.55\textwidth}
+    \includegraphics[width=\linewidth]{ms3_gbt_tuning.png}
+    \column{0.43\textwidth}
+    \small
+    \begin{itemize}\setlength\itemsep{0.4em}
+      \item \textbf{LightGBM}, one model on all stock-weeks and blocks; squared error of the log;
+            the same walk-forward loop.
+      \item \textbf{No look-ahead}: trees by early stopping on the last year of each window.
+      \item \textbf{Leaf size matters}: 300 rows per leaf \gbtSmallLeaf{}; chosen
+            \gbtLeaves{} leaves, $\ge$ \gbtMinLeaf{} rows: \qGbt{}.
+      \item \textbf{QLIKE as training loss}: \qGbtQlikeLoss{}; spike weeks steer the fit.
+      \item \textbf{Ridge still ahead}: \qRidge{} QLIKE, \mRidge{} MSE; trees \qGbt{}, \mGbt{}.
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Gradient-boosted trees: where they gain and where they fail \speaker{Ashley}}
+  \begin{columns}[c]
+    \column{0.5\textwidth}
+    \small
+    \begin{tabular}{@{}lrrr@{}}
+      \toprule
+      Mean QLIKE & HAR & ridge & trees \\
+      \midrule
+      VIX 12--15 & \midVixHar{} & \midVixRidge{} & \textbf{\midVixGbt{}} \\
+      VIX $\ge 20$ & \highVixHar{} & \textbf{\highVixRidge{}} & \highVixGbt{} \\
+      calmest companies & \calmHar{} & \calmRidge{} & \textbf{\calmGbt{}} \\
+      earnings next week & \earnHar{} & \textbf{\earnRidge{}} & \earnGbt{} \\
+      no earnings data & \noDataHar{} & \textbf{\noDataRidge{}} & \noDataGbt{} \\
+      \bottomrule
+    \end{tabular}\\[0.4em]
+    \footnotesize HAR: per-stock HAR. Calmest: lowest fifth by yearly volatility. Bold: lowest in the row. Validation 2016--2018.
+    \column{0.48\textwidth}
+    \small
+    \begin{itemize}\setlength\itemsep{0.5em}
+      \item \textbf{Same signal as ridge}: \gbtTopBlock{} \gbtTopShare{} and HAR \gbtHarShare{} of
+            split gain; earnings \gbtEarnShare{}.
+      \item \textbf{Calm weeks, calm companies}: trees beat ridge.
+      \item \textbf{VIX $\ge 20$}: worse than per-stock HAR. Trees forecast in steps and
+            cannot extrapolate along VIX; ridge is linear in VIX.
+      \item \textbf{Calibrated}: slope \mzGbt{}, $R^2$ \rGbt{} (ridge \rRidge{}).
+      \item \textbf{Next}: trees on top of ridge's forecast.
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
 \begin{frame}{Where the models do well and where they do poorly \speaker{Terry}}
   \begin{columns}[c]
     \column{0.55\textwidth}
@@ -274,7 +322,7 @@
     \textbf{Tuned on validation}
     \begin{itemize}\setlength\itemsep{0.15em}
       \item ridge, lasso: penalty $\alpha$; tail threshold for normal scores
-      \item GBT: learning rate, trees (early stopping), leaves, min leaf size, subsampling
+      \item GBT: leaves, min leaf size, training loss; trees by early stopping in each window
       \item refit frequency, expanding vs rolling window; evolved factors kept
     \end{itemize}
     \column{0.48\textwidth}
@@ -296,7 +344,7 @@
     \textbf{Final models} (proposed owners)
     \small
     \begin{itemize}\setlength\itemsep{0.2em}
-      \item gradient-boosted trees, tuned on validation: Ashley
+      \item trees on top of ridge's forecast, wider grid, Q2 ablation for the trees: Ashley
       \item ridge and lasso with new market features (change in VIX, VIX term spread): Shuo
       \item HAR and GARCH on the test years, regime tables: Simon
       \item evaluation: Holm correction, model confidence set, stress split: Terry
@@ -321,9 +369,9 @@
 %% =================================================================
 \begin{frame}{Backup: every model on the validation years}
   \begin{columns}[c]
-    \column{0.55\textwidth}
+    \column{0.5\textwidth}
     \includegraphics[width=\linewidth]{ms3_all_models.png}
-    \column{0.43\textwidth}
+    \column{0.48\textwidth}
     \footnotesize
     \setlength\tabcolsep{4pt}
     \begin{tabular}{@{}lrrr@{}}
@@ -337,6 +385,7 @@
       GARCH(1,1) & \qGarch{} & \mGarch{} & \pGarch{} \\
       ridge & \qRidge{} & \mRidge{} & \pRidge{} \\
       lasso & \qLasso{} & \mLasso{} & \pLasso{} \\
+      trees & \qGbt{} & \mGbt{} & \pGbt{} \\
       \bottomrule
     \end{tabular}\\[0.4em]
     Change against per-stock HAR; hatched: not significant at 5\%.
