@@ -1,6 +1,6 @@
 [project]
 name = "volforecast"
-version = "0.3.0"
+version = "0.4.0"
 description = "Forecasting next-week realized volatility of S&P 500 stocks (CS1090A/AC209A project 12)"
 readme = "README.md"
 authors = [

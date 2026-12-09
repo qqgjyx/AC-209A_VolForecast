@@ -246,8 +246,14 @@ def common_miss(weekly: pd.DataFrame, by_flag: pd.Series, path: Path | None = No
     return _save(fig, path)
 
 
-def model_scores(scores: pd.DataFrame, loss: str, benchmark: str,
-                 path: Path | None = None) -> plt.Figure:  # fmt: skip
+def model_scores(
+    scores: pd.DataFrame,
+    loss: str,
+    benchmark: str,
+    path: Path | None = None,
+    period: str = "Validation 2016-2018",
+    note: bool = False,
+) -> plt.Figure:
     """Change in mean loss against the benchmark per model; hatched bars are not significant."""
     s = scores[f"{loss} vs {benchmark}"].drop(benchmark).sort_values(ascending=False) * 100
     p = scores.loc[s.index, f"p {loss}"]
@@ -260,13 +266,20 @@ def model_scores(scores: pd.DataFrame, loss: str, benchmark: str,
     ax.axvline(0, color=MUTED, linewidth=1)
     lo, hi = min(s.min(), 0), max(s.max(), 0)
     pad = 0.16 * (hi - lo)  # room for the value labels on both sides
-    ax.set(xlim=(lo - pad, hi + pad), xlabel=f"Mean {loss.upper()} vs {benchmark} (%)",
-           title=f"Validation 2016-2018: {loss.upper()} against {benchmark}")  # fmt: skip
+    better = " (lower is better; hatched: not significant)" if note else ""
+    ax.set(xlim=(lo - pad, hi + pad), xlabel=f"Mean {loss.upper()} vs {benchmark} (%){better}",
+           title=f"{period}: {loss.upper()} against {benchmark}")  # fmt: skip
     ax.grid(axis="y", visible=False)
     return _save(fig, path)
 
 
-def cumulative_gain(weekly: pd.DataFrame, benchmark: str, path: Path | None = None) -> plt.Figure:
+def cumulative_gain(
+    weekly: pd.DataFrame,
+    benchmark: str,
+    path: Path | None = None,
+    period: str = "validation 2016-2018",
+    shade: pd.Series | None = None,
+) -> plt.Figure:
     """Running sum over weeks of each model's weekly mean QLIKE minus the benchmark's.
 
     weekly: one column per model, one row per week. A line that falls steadily means a steady
@@ -277,8 +290,13 @@ def cumulative_gain(weekly: pd.DataFrame, benchmark: str, path: Path | None = No
     for color, (name, s) in zip(_colors(gap.shape[1], SERIES), gap.items(), strict=True):
         ax.plot(s.index, s.to_numpy(), color=color, label=name)
     ax.axhline(0, color=MUTED, linewidth=1)
-    ax.set(title=f"Cumulative QLIKE gap to {benchmark}, validation 2016-2018", xlabel="Week",
-           ylabel="Running sum of weekly gap")  # fmt: skip
+    if shade is not None:  # flagged weeks (stress), as a band; a falling line means a gain
+        for week in shade.index[shade.reindex(gap.index, fill_value=False)]:
+            ax.axvspan(week - pd.Timedelta(days=7), week, color=GRID, linewidth=0)
+        ax.set_ylabel("Running sum of weekly gap (falling is better)")
+    else:
+        ax.set_ylabel("Running sum of weekly gap")
+    ax.set(title=f"Cumulative QLIKE gap to {benchmark}, {period}", xlabel="Week")
     ax.legend(frameon=False, loc="lower left")
     return _save(fig, path)
 
@@ -303,8 +321,8 @@ def ablation(steps: pd.Series, path: Path | None = None) -> plt.Figure:
     return _save(fig, path)
 
 
-def loss_by_group(losses: pd.DataFrame, title: str, xlabel: str,
-                  path: Path | None = None) -> plt.Figure:  # fmt: skip
+def loss_by_group(losses: pd.DataFrame, title: str, xlabel: str, path: Path | None = None,
+                  ylabel: str = "Mean QLIKE") -> plt.Figure:  # fmt: skip
     """Mean loss per group (rows) for each model (columns), as grouped bars."""
     fig, ax = plt.subplots(figsize=(9, 4))
     width = 0.8 / losses.shape[1]
@@ -314,16 +332,40 @@ def loss_by_group(losses: pd.DataFrame, title: str, xlabel: str,
         ax.bar(x + (i - (losses.shape[1] - 1) / 2) * width, s.to_numpy(), width=width, color=color,
                label=name)  # fmt: skip
     ax.set_xticks(x, [str(i) for i in losses.index])
-    ax.set(title=title, xlabel=xlabel, ylabel="Mean QLIKE", ylim=(0, losses.max().max() * 1.3))
+    ax.set(title=title, xlabel=xlabel, ylabel=ylabel, ylim=(0, losses.max().max() * 1.3))
     ax.grid(axis="x", visible=False)
     ax.legend(frameon=False, loc="upper center", ncol=losses.shape[1])
     return _save(fig, path)
 
 
-def calibration(frames: dict[str, pd.DataFrame], path: Path | None = None) -> plt.Figure:
+def calibration(frames: dict[str, pd.DataFrame], path: Path | None = None,
+                period: str = "validation 2016-2018") -> plt.Figure:  # fmt: skip
     """Mean realized against mean forecast log variance by ventile of the forecast, per model."""
     fig, ax = plt.subplots(figsize=(5.5, 5))
     _lines_vs_45(ax, frames, [MUTED, *SERIES])
-    ax.set(title="Calibration, validation 2016-2018", xlabel="Mean forecast (log variance)",
+    ax.set(title=f"Calibration, {period}", xlabel="Mean forecast (log variance)",
            ylabel="Mean realized (log variance)")  # fmt: skip
+    return _save(fig, path)
+
+
+def block_ablation(change: pd.DataFrame, title: str, path: Path | None = None) -> plt.Figure:
+    """Change in mean QLIKE (%) when one feature block is removed: rows blocks, columns series.
+
+    A bar to the right means the model gets worse without the block, so the block helps.
+    """
+    s = change * 100
+    fig, ax = plt.subplots(figsize=(9, 0.5 * len(s) + 1.8))
+    height = 0.8 / s.shape[1]
+    y = np.arange(len(s))
+    for i, (color, (name, col)) in enumerate(
+        zip(_colors(s.shape[1], SERIES), s.items(), strict=True)
+    ):
+        ax.barh(y + (i - (s.shape[1] - 1) / 2) * height, col.to_numpy(), height=height, color=color,
+                label=name)  # fmt: skip
+    ax.axvline(0, color=MUTED, linewidth=1)
+    ax.set_yticks(y, s.index)
+    ax.invert_yaxis()
+    ax.set(title=title, xlabel="Change in mean QLIKE without the block (%); right: the block helps")
+    ax.grid(axis="y", visible=False)
+    ax.legend(frameon=False, loc="lower right")
     return _save(fig, path)

@@ -113,6 +113,23 @@ def evolved_factors(
     )
 
 
+def evolved_block(frame: pd.DataFrame, fill: pd.Series) -> pd.DataFrame:
+    """The two formulas Milestone 3 evolved on 2005-2015, written out so no run re-evolves them.
+
+    evolved_1 = har_q - har_d + sqrt(weeks since earnings): long memory against a fading spike,
+    plus earnings timing. evolved_2 = har_w / sqrt(VSTD20): weekly variance scaled by the
+    volatility of volume. Missing inputs take `fill` (the training medians), and the square root
+    and the division are gplearn's protected versions, as when the formulas were scored.
+    """
+    cols = ["har_q", "har_d", "har_w", "weeks_since_earnings", "VSTD20"]
+    x = frame[cols].fillna(fill[cols])
+    root = np.sqrt(x["VSTD20"].abs())
+    return pd.DataFrame({
+        "evolved_1": x["har_q"] - x["har_d"] + np.sqrt(x["weeks_since_earnings"].abs()),
+        "evolved_2": (x["har_w"] / root).where(root > 1e-3, 1.0),
+    })  # fmt: skip
+
+
 def formulas(programs: list[_Program]) -> pd.Series:
     """The evolved formulas, as text, in the order of `evolved_factors`' columns."""
     return pd.Series([str(p) for p in programs], index=[f"f{i + 1}" for i in range(len(programs))],

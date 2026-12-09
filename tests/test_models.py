@@ -86,3 +86,24 @@ def test_garch_forecasts_in_the_first_75_days_use_no_later_returns():
     full = models._garch_log_week_var(r, params, fridays)
     cut = [models._garch_log_week_var(r.loc[:f], params, pd.DatetimeIndex([f]))[0] for f in fridays]
     np.testing.assert_allclose(full, cut)
+
+
+def test_stacked_adds_what_the_base_model_misses():
+    rng = np.random.default_rng(0)
+    panel = har_panel()
+    panel["step"] = rng.integers(0, 2, len(panel)).astype(float)
+    panel["target"] += 2.0 * panel["step"]  # the base model below never sees this column
+
+    class Step(models.StockMean):  # a booster that learns one mean per value of `step`
+        def fit(self, X, y):
+            self.means_ = y.groupby(X["step"]).mean()
+            return self
+
+        def predict(self, X):
+            return X["step"].map(self.means_).to_numpy()
+
+    base = models.pooled_ols(models.HAR)
+    alone = base.fit(panel, panel["target"]).predict(panel)
+    both = models.Stacked(base, Step()).fit(panel, panel["target"]).predict(panel)
+    err = lambda pred: float(np.mean((panel["target"] - pred) ** 2))  # noqa: E731
+    assert err(both) < 0.5 * err(alone)

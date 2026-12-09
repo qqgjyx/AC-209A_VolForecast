@@ -72,3 +72,18 @@ def test_new_plots_refuse_more_series_than_colors():
         plots.variance_coverage(too_many)
     with pytest.raises(ValueError):
         plots.stress_weeks(too_many, {})
+
+
+def test_model_scores_states_the_period_and_the_good_direction():
+    scores = pd.DataFrame({"qlike vs HAR": [0.0, -0.1, 0.05], "p qlike": [np.nan, 0.01, 0.5]},
+                          index=["HAR", "ridge", "GARCH"])  # fmt: skip
+    ax = plots.model_scores(scores, "qlike", "HAR", period="Test 2019-2026", note=True).axes[0]
+    assert ax.get_title().startswith("Test 2019-2026") and "lower is better" in ax.get_xlabel()
+
+
+def test_block_ablation_draws_one_bar_per_block_and_series(tmp_path):
+    change = pd.DataFrame(
+        {"ridge": [0.02, -0.001], "trees": [0.01, 0.0]}, index=["HAR", "calendar"]
+    )
+    fig = plots.block_ablation(change, "Test", tmp_path / "a.png")
+    assert len(fig.axes[0].patches) == 4 and (tmp_path / "a.png").stat().st_size > 0
