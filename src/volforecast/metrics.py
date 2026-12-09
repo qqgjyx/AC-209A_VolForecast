@@ -10,6 +10,9 @@ from functools import reduce
 
 import numpy as np
 import pandas as pd
+import statsmodels.api as sm
+from arch.bootstrap import MCS
+from statsmodels.stats.multitest import multipletests
 from statsmodels.tsa.stattools import diebold_mariano_test
 
 LOSSES = ["qlike", "mse"]
@@ -101,3 +104,55 @@ def mincer_zarnowitz(target: pd.Series, log_pred: pd.Series) -> dict[str, float]
     slope, intercept = np.polyfit(x, y, 1)
     r2 = np.corrcoef(x, y)[0, 1] ** 2
     return {"intercept": float(intercept), "slope": float(slope), "r2": float(r2)}
+
+
+def weekly_losses(target: pd.Series, forecasts: dict[str, pd.DataFrame], week: pd.Series,
+                  loss: str = "qlike") -> pd.DataFrame:  # fmt: skip
+    """Weekly mean `loss` per model (columns) on the rows all of them forecast."""
+    per_model = _common_losses(target, forecasts)
+    return pd.DataFrame({name: weekly_mean(rows, week)[loss] for name, rows in per_model.items()})
+
+
+def holm(pvalues: pd.Series) -> pd.Series:
+    """Holm (1979) step-down p-values: the family-wise error rate over several comparisons.
+
+    With k models each tested against the benchmark, the chance of one false rejection at 5%
+    is up to 5k% without a correction; Holm's keeps it at 5% and is never weaker than Bonferroni.
+    """
+    known = pvalues.dropna()
+    adjusted = multipletests(known.to_numpy(), method="holm")[1]
+    return pd.Series(adjusted, index=known.index).reindex(pvalues.index)
+
+
+def confidence_set(weekly: pd.DataFrame, size: float = 0.10, reps: int = 5000,
+                   block: int = 8, seed: int = 0) -> pd.Series:  # fmt: skip
+    """Model confidence set p-values (Hansen, Lunde and Nason, 2011); p >= `size` means kept.
+
+    weekly: weekly mean loss, one column per model. The set holds every model that cannot be
+    told apart from the best at level `size`: it compares all models jointly, where a DM test
+    compares one pair. `arch`'s implementation, with a stationary bootstrap of `block` weeks on
+    average, so the serial dependence of the weekly losses is kept.
+    """
+    mcs = MCS(weekly, size=size, reps=reps, block_size=block, bootstrap="stationary", seed=seed)
+    mcs.compute()
+    return mcs.pvalues["Pvalue"].reindex(weekly.columns).rename("mcs_p")
+
+
+def regime_gap(gap: pd.Series, flag: pd.Series, lags: int | None = None) -> dict[str, float]:
+    """Weekly loss gap (model minus benchmark) in calm weeks, and the extra gap in flagged weeks.
+
+    A regression of `gap` on a constant and the flag over every week, with Newey-West errors:
+    the flagged weeks come in a few episodes, so a test on them alone would treat one episode
+    as many independent weeks. Returns the calm mean, the extra in flagged weeks, their standard
+    errors and p-values, and the number of flagged weeks.
+    """
+    flag = flag.reindex(gap.index).astype(float)
+    lags = int(np.ceil(len(gap) ** (1 / 3))) if lags is None else lags
+    fit = sm.OLS(gap.to_numpy(), sm.add_constant(flag.to_numpy())).fit(
+        cov_type="HAC", cov_kwds={"maxlags": lags}
+    )
+    return {
+        "calm": float(fit.params[0]), "calm_se": float(fit.bse[0]), "calm_p": float(fit.pvalues[0]),
+        "extra": float(fit.params[1]), "extra_se": float(fit.bse[1]),
+        "extra_p": float(fit.pvalues[1]), "flagged_weeks": int(flag.sum()),
+    }  # fmt: skip

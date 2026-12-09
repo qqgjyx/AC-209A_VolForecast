@@ -1,0 +1,233 @@
+%% Milestone 4 video slides, group 38. Build: latexmk -pdf slides.tex
+%% Every number comes from numbers.tex, which ms4.ipynb writes on the test run.
+%% Convention (as in Milestone 3): a question title, then at most three short items, read aloud
+%% as "to answer <title>, we plot <item 1>, we see <item 2>, so <item 3>". A "%% Read:" comment
+%% above each frame gives its spoken text; script.md collects them per speaker.
+%% One message per slide; every plot says which direction is good.
+%% Speakers, each once and in order: Juntang 2-3, Simon 4, Shuo 5-6, Ashley 7-8, Terry 9.
+%% Everyone says their name on slide 1. Target: 5:30, limit 6:00.
+\documentclass[aspectratio=169,12pt]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xstring}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\graphicspath{{../../images/}}
+\input{numbers}
+\newcommand{\drop}[1]{\StrGobbleLeft{#1}{1}[\dropped]\dropped}  % a change without its sign
+
+\definecolor{accent}{HTML}{2A78D6}
+\definecolor{target}{HTML}{E8853A}
+\hypersetup{colorlinks, urlcolor=accent, linkcolor=.}
+\setbeamercolor{structure}{fg=accent}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{\hfill\insertframenumber\,/\,\inserttotalframenumber\hspace{1.5em}\vspace{0.8em}}
+\setbeamerfont{frametitle}{size=\Large}
+\newcommand{\speaker}[1]{\tikz[remember picture, overlay]
+  \node[anchor=north east, xshift=-0.8em, yshift=-0.6em, font=\scriptsize, gray] at (current page.north east) {#1};}
+
+\title{Forecasting Next-Week Volatility of S\&P 500 Stocks}
+\subtitle{Final project, CS1090A / AC209A, Fall 2026}
+\author{Ashley Lee \and Juntang Wang \and Shuo Yang \and Simon Manivong \and Terry Su}
+\institute{Canvas group 38, project 12 \quad TF: Daniel More Torres}
+\date{}
+
+\begin{document}
+
+%% Read (everyone, in this order, about 4 seconds each): "Hi, I'm Juntang." "I'm Simon." "I'm
+%% Shuo." "I'm Ashley." "I'm Terry." Then Juntang: "We are group 38, and our project is
+%% forecasting next week's volatility for S&P 500 stocks."
+\begin{frame}
+  \titlepage
+\end{frame}
+
+%% =================================================================
+%% Question
+%% =================================================================
+%% Read: Volatility decides risk limits, margins and option prices. The standard forecast is
+%% HAR: one small regression per stock on its own past variance. Our question: does one model,
+%% pooled over all stocks and using many features, forecast better in years it was never tuned
+%% on? And which features matter, also in stress weeks?
+\begin{frame}{Can one pooled model beat a model per stock? \speaker{Juntang}}
+  \begin{columns}[c]
+    \column{0.5\textwidth}
+    \begin{itemize}\setlength\itemsep{1.3em}
+      \item \textbf{Target}: each stock's variance next week.
+      \item \textbf{Benchmark}: HAR, one regression per stock.
+      \item \textbf{Q1}: do pooled ridge, lasso and trees beat it? \\
+            \textbf{Q2}: which features, and under stress?
+    \end{itemize}
+    \column{0.46\textwidth}
+    \centering\small
+    \begin{tikzpicture}[x=0.26cm, y=1cm]
+      \fill[accent!25] (0,0) rectangle (11,0.6);
+      \fill[accent!55] (11,0) rectangle (14,0.6);
+      \fill[target!45] (14,0) rectangle (22,0.6);
+      \node at (5.5,0.3) {train};
+      \node[white, font=\scriptsize] at (12.5,0.3) {valid};
+      \node at (18,0.3) {test};
+      \node[below, font=\scriptsize] at (0,0) {2005};
+      \node[below, font=\scriptsize] at (11,0) {2016};
+      \node[below, font=\scriptsize] at (14,0) {2019};
+      \node[below, font=\scriptsize] at (22,0) {2026};
+    \end{tikzpicture}\\[1.2em]
+    \nRows{} stock-weeks, \nCompanies{} companies.\\[0.3em]
+    Test years read \textbf{once}.
+  \end{columns}
+\end{frame}
+
+%% =================================================================
+%% Data and EDA
+%% =================================================================
+%% Read: Our data are daily prices for every company that was in the index since 2005, plus
+%% market series and earnings dates. To see what HAR misses, we plot its average error each week
+%% against the change in the VIX, and by whether earnings are due. We see that HAR forecasts too
+%% low after the VIX jumps and before earnings. So we add market and earnings features.
+\begin{frame}{Data and EDA: what does HAR miss? \speaker{Juntang}}
+  \begin{columns}[c]
+    \column{0.62\textwidth}
+    \includegraphics[width=\linewidth]{ms4_common_miss.png}
+    \column{0.36\textwidth}
+    \begin{itemize}\setlength\itemsep{1.3em}
+      \item HAR's weekly error vs the VIX change, and by earnings.
+      \item \textbf{Too low} after a VIX jump (r = \corrDVix) and before earnings.
+      \item So: add market and earnings features.
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+%% =================================================================
+%% Models and training
+%% =================================================================
+%% Read: We compare per-stock HAR, pooled HAR and GARCH with three pooled models on 183
+%% features: ridge and lasso, gradient-boosted trees, and trees fit to ridge's residuals. Every
+%% model is refit each January on all earlier data. We tuned everything on 2016 to 2018, froze
+%% one configuration, and only then ran the test years. We score with QLIKE, a loss that stays
+%% valid when the target is noisy; lower is better.
+\begin{frame}{How are the models trained and scored? \speaker{Simon}}
+  \centering
+  \begin{tikzpicture}[font=\footnotesize, node distance=0.5cm and 0.4cm,
+      box/.style={draw=accent, fill=accent!8, rounded corners=2pt, align=center, inner sep=4pt,
+                  minimum height=1.3cm, text width=2.7cm},
+      hot/.style={box, draw=target, fill=target!12},
+      arr/.style={-{Latex[length=2mm]}, thick, black!55}]
+    \node[box] (models) {\textbf{Models}\\ HAR, GARCH,\\ ridge, lasso,\\ trees, stack};
+    \node[box, right=of models] (wf) {\textbf{Walk forward}\\ refit each January\\ on earlier data};
+    \node[box, right=of wf] (valid) {\textbf{Tune}\\ validation\\ 2016--2018};
+    \node[hot, right=of valid] (freeze) {\textbf{Freeze}\\ one setup, fixed\\ before the test};
+    \node[hot, below=of freeze] (test) {\textbf{Test once}\\ 2019--2026};
+    \node[box, left=of test] (score) {\textbf{Score}\\ QLIKE\\ (lower is better)};
+    \node[box, left=of score] (dm) {\textbf{Significance}\\ Diebold-Mariano,\\ Holm correction};
+    \foreach \a/\b in {models/wf, wf/valid, valid/freeze, freeze/test, test/score, score/dm}
+      \draw[arr] (\a) -- (\b);
+  \end{tikzpicture}
+
+  \vspace{1.2em}
+  \nFeatures{} features in ten blocks \quad\textbar\quad \nWeeks{} test weeks, never used for tuning
+\end{frame}
+
+%% =================================================================
+%% Results
+%% =================================================================
+%% Read: To answer whether the pooled models beat HAR, we plot each model's QLIKE on the test
+%% years relative to per-stock HAR; bars to the left are better. We see that ridge is 17.6
+%% percent better, the stack of ridge and trees 18.9 percent, and both are significant after
+%% correcting for multiple tests. Pooling HAR alone is not significant, and GARCH is worse. So
+%% the gain comes from the features, not from pooling.
+\begin{frame}{Q1: do the pooled models beat per-stock HAR? \speaker{Shuo}}
+  \begin{columns}[c]
+    \column{0.6\textwidth}
+    \includegraphics[width=\linewidth]{ms4_scores.png}
+    \column{0.38\textwidth}
+    \begin{itemize}\setlength\itemsep{1.3em}
+      \item Test QLIKE vs per-stock HAR; left is better.
+      \item \textbf{Ridge \drop{\gainRidge} better}, ridge + trees \drop{\gainStack}.
+      \item So: yes. The gain is in the features, not in pooling.
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+%% Read: How does this compare with Milestone 3? There, on validation, ridge was 15 percent
+%% better than HAR. On eight test years it had never seen, it is 17.6 percent better, and every
+%% pooled model gains more on test than on validation. So the validation result was not
+%% overfit.
+\begin{frame}{Did the Milestone 3 result hold on the test years? \speaker{Shuo}}
+  \centering
+  \begin{tabular}{lrr}
+    \toprule
+    QLIKE vs per-stock HAR & Validation 2016--18 & \textbf{Test 2019--26} \\
+    \midrule
+    Pooled HAR + market & \validPooledMarket & \gainPooledMarket \\
+    Trees & \validGbt & \gainGbt \\
+    Ridge & \validRidge & \textbf{\gainRidge} \\
+    Ridge + trees & \validStack & \textbf{\gainStack} \\
+    GARCH(1,1) & \validGarch & \gainGarch \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{1.4em}
+  Lower is better. \textbf{Every pooled model gains more on test than on validation.}
+\end{frame}
+
+%% Read: To answer whether the gain holds in a crisis, we plot the running gap to HAR over the
+%% test years; a falling line is a gain, and grey bands are stress weeks, when the VIX is above
+%% 30. We see a steady fall in calm weeks and steps down in March 2020 and April 2025. In
+%% stress weeks ridge's loss is 0.36 against 0.51 for HAR. So the gain holds under stress. Trees
+%% alone gain less there, and in a 2008 check they failed, so ridge is our primary model.
+\begin{frame}{Q2: does the gain hold in stress weeks? \speaker{Ashley}}
+  \begin{columns}[c]
+    \column{0.64\textwidth}
+    \includegraphics[width=\linewidth]{ms4_cumulative_gain.png}
+    \column{0.34\textwidth}
+    \begin{itemize}\setlength\itemsep{1.3em}
+      \item Running gap to HAR; falling is better, grey is VIX $\geq$ 30.
+      \item \textbf{Stress}: ridge \stressRidge{} vs HAR \stressHar.
+      \item So: it holds. Trees alone are weaker there.
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+%% Read: To answer which features matter, we refit ridge and the trees without each feature
+%% block and plot how much the loss rises; a bar to the right means the block helps. We see one
+%% block stand out: earnings timing, worth 5 percent for ridge and 10 for the trees. The other
+%% blocks overlap, so removing one changes little. So the model is HAR plus a market correction
+%% plus knowing when earnings are due.
+\begin{frame}{Q2: which features carry the gain? \speaker{Ashley}}
+  \begin{columns}[c]
+    \column{0.56\textwidth}
+    \includegraphics[width=\linewidth]{ms4_blocks.png}
+    \column{0.42\textwidth}
+    \begin{itemize}\setlength\itemsep{1.3em}
+      \item Loss change without each block; right means it helps.
+      \item \textbf{Earnings timing}: \drop{\blockRidgeEarnings} for ridge, \drop{\blockTreesEarnings} for trees.
+      \item So: HAR + market + earnings dates. The rest overlap.
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+%% =================================================================
+%% Conclusions
+%% =================================================================
+%% Read: To conclude. One pooled ridge model beats per-stock HAR by 17.6 percent on eight unseen
+%% years, in every year and in stress weeks, and the result is significant. The gain comes from
+%% earnings timing and the market state on top of HAR. What did not work: GARCH, trees alone in
+%% a crisis, and our evolved factors. Limits: we use daily data, and we have only 29 stress
+%% weeks. Next: earnings dates for delisted firms, intraday data, and quarterly refits. We used
+%% Claude Code for code and drafting, as stated in the report. Thank you.
+\begin{frame}{What did we learn, and what is next? \speaker{Terry}}
+  \begin{itemize}\setlength\itemsep{1.1em}
+    \item \textbf{Yes}: pooled ridge beats per-stock HAR by \drop{\gainRidge} on \nWeeks{} unseen weeks
+          (Holm $p$ \holmRidge), in every year and under stress.
+    \item \textbf{Why}: HAR + market state + earnings timing. \\
+          \textbf{Not}: GARCH, trees alone in a crisis, evolved factors.
+    \item \textbf{Limits and next}: daily data, \nStress{} stress weeks; add earnings dates for
+          delisted firms, intraday variance, quarterly refits.
+  \end{itemize}
+  \vfill
+  {\footnotesize\color{gray} Generative AI: Claude Code (Anthropic) was used for code and drafting;
+   the group set the protocol and verified the results. Sources are in the report.}
+\end{frame}
+
+\end{document}

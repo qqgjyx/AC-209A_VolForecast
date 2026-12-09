@@ -11,7 +11,7 @@ import pandas as pd
 from arch import arch_model
 from arch.univariate.base import ARCHModel
 from joblib import Parallel, delayed
-from sklearn.base import BaseEstimator, RegressorMixin
+from sklearn.base import BaseEstimator, RegressorMixin, clone
 from sklearn.compose import make_column_transformer
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LinearRegression
@@ -33,6 +33,10 @@ BLOCKS = {  # the feature blocks of the revised question, in the order they are 
     "calendar": ["n_days"],
     "Alpha158": alpha158_names(),
     "industry": ["sic2"],
+}
+EXTRA_BLOCKS = {  # Milestone 4 candidates; a block joins the final set only if validation keeps it
+    "market state": ["dlog_vix", "vix_term"],
+    "factors": ["composite", "evolved_1", "evolved_2"],
 }
 MIN_WEEKS = 52  # a year of a company's own rows before it gets its own HAR fit
 GARCH_MIN_DAYS = 500  # two years of daily returns before a company gets its own GARCH fit
@@ -121,6 +125,28 @@ class FixedEffects(BaseEstimator, RegressorMixin):
     def predict(self, X: pd.DataFrame) -> np.ndarray:  # noqa: D102
         const = X["ticker"].map(self.const_).fillna(self.default_).to_numpy(dtype=float)
         return const + X[self.columns].to_numpy() @ self.slopes_
+
+
+class Stacked(RegressorMixin, BaseEstimator):
+    """A base model, then a booster fit to the base model's residuals; the forecast is their sum.
+
+    With ridge as the base and trees as the booster, the trees only have to find what a linear
+    model misses (interactions, thresholds) and the sum can still extrapolate along a feature.
+    The residuals are in-sample: the base has a few hundred coefficients on hundreds of thousands
+    of rows, so they are close to out-of-sample ones.
+    """
+
+    def __init__(self, base: RegressorMixin, booster: RegressorMixin) -> None:  # noqa: D107
+        self.base = base
+        self.booster = booster
+
+    def fit(self, X: pd.DataFrame, y: pd.Series) -> "Stacked":  # noqa: D102
+        self.base_ = clone(self.base).fit(X, y)
+        self.booster_ = clone(self.booster).fit(X, y - self.base_.predict(X))
+        return self
+
+    def predict(self, X: pd.DataFrame) -> np.ndarray:  # noqa: D102
+        return self.base_.predict(X) + self.booster_.predict(X)
 
 
 def linear(estimator: RegressorMixin, steady: list[str], heavy: list[str],

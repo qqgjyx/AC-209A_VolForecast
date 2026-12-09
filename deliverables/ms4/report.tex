@@ -1,0 +1,291 @@
+%% Milestone 4 report, group 38. Build: latexmk -pdf report.tex
+%% Numbers come from numbers.tex, which ms4.ipynb writes on the test run; the few typed by hand
+%% (earnings-week QLIKE 0.340 and 0.189, the 62% split gain) are in sections 4d and 5c of the notebook.
+%% Length: 2000 to 2500 words; texcount -inc -sum report.tex gives 2455 with captions and appendix.
+\documentclass{article}
+\PassOptionsToPackage{numbers,sort&compress}{natbib}
+\usepackage[preprint]{neurips_2026}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsmath,amsfonts}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{placeins}
+\usepackage{xstring}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{accent}{HTML}{2A78D6}
+\definecolor{target}{HTML}{E8853A}
+\usepackage[capitalize,noabbrev]{cleveref}
+\graphicspath{{../../images/}}
+\input{math_commands}
+\input{numbers}
+\newcommand{\drop}[1]{\StrGobbleLeft{#1}{1}[\dropped]\dropped}  % a change without its sign
+
+\title{Forecasting Next-Week Volatility of S\&P 500 Stocks}
+
+\author{%
+  Ashley Lee \quad Juntang Wang \quad Shuo Yang \quad Simon Manivong \quad Terry Su \\
+  CS1090A / AC209A, Fall 2026. Canvas group 38, project 12. TF: Daniel More Torres
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Each Friday we forecast next week's realized variance for every S\&P 500 stock. The standard
+forecast is HAR, a three-coefficient linear model fit per stock. We ask whether one pooled model
+on \nFeatures{} features does better in years it was never tuned on, and which features matter.
+On \nScored{} stock-weeks from 2019 to 2026, read once after every choice was frozen, ridge
+regression has \drop{\gainRidge} lower QLIKE than per-stock HAR, and ridge with boosted trees on
+its residuals \drop{\gainStack}. The gain holds in every year and in stress weeks. Earnings timing is the
+feature block that matters most; trees alone are unsafe in an unseen crisis.
+\end{abstract}
+
+%% =================================================================
+%% Introduction
+%% =================================================================
+\section{Introduction}
+\label{sec:intro}
+
+A stock's volatility next week decides how large a position a risk limit allows, what an option
+on it costs, and how much margin a broker asks for. Unlike returns, volatility is forecastable:
+calm weeks follow calm weeks. The standard forecast uses exactly this. The heterogeneous autoregressive model (HAR) of \citet{corsi2009har} regresses
+next period's realized variance on its averages over the last day, week and month, one small
+regression per stock.
+
+Two developments make the question worth asking again. Machine-learning models with many
+predictors improve return forecasts \citep{gu2020ml} and, on high-frequency data, volatility
+forecasts \citep{christensen2023ml}. And \citet{zhang2024commonality} show that volatility has a
+strong component common to all stocks, so a model pooled across stocks can learn from all of them
+at once. Most of this evidence uses intraday data for a few dozen large stocks. We ask what
+holds with free daily data for the whole index, including the companies that later left it, and
+with eight test years that no modeling choice has seen.
+
+%% =================================================================
+%% Problem statement
+%% =================================================================
+\section{Problem statement}
+\label{sec:problem}
+
+For stock $i$ and week $t$ (weeks end on Friday), let $RV_{i,t}$ be the sum of the week's daily
+\citet{garman1980gk} variances, which use each day's open, high, low and close. The response is
+$y_{i,t} = \log RV_{i,t+1}$, and every feature is known at the close of week $t$. We ask two
+questions, unchanged since Milestone 2 except that the test of the second is now explicit.
+
+\textbf{Q1.} Do pooled models on many features (ridge, lasso, gradient-boosted trees) forecast
+better than per-stock HAR on the test years 2019 to 2026?
+
+\textbf{Q2.} Which feature blocks account for the gain, and does it hold in stress weeks, defined
+as weeks whose Friday close of the VIX index is 30 or higher?
+
+%% =================================================================
+%% Data and EDA
+%% =================================================================
+\section{Data and exploratory analysis}
+\label{sec:data}
+
+\textbf{Data.} The table has \nRows{} stock-weeks of \nCompanies{} companies from 2005 to 2026.
+Index membership by date comes from a public record of S\&P 500 changes
+\citep{aultman2026sp500}, so a company enters the table only in the weeks it was in the index.
+Daily prices come from Yahoo Finance \citep{aroussi2026yfinance}, and from Alpaca
+\citep{alpaca2026data} for tickers Yahoo no longer serves; market and macro series (VIX, 3-month
+VIX, credit and term spreads) come from FRED \citep{fred2026}; earnings announcement times come
+from SEC filings \citep{sec2026edgar}. Cleaning removed bad prices, repaired splits and merged ticker changes. We split
+by time: training 2005 to 2015 (\nTrain{} rows), validation 2016 to 2018 (\nValid{} rows) and
+test 2019 to 2026 (\nScored{} rows in \nWeeks{} weeks). A row belongs to the split of its
+target week, so no model is fit on a response from a later split.
+
+\textbf{What the exploration changed.} Four findings from the training years shaped the models.
+(i) Half of the variance of the response is common to all stocks in a week, which motivates
+pooling and market-wide features. (ii) HAR's errors are not noise: they are larger before
+earnings announcements and they move with the market, with a correlation of \corrDVix{} between
+the week's average error and that week's change in log VIX (\cref{fig:eda}). (iii) Most of the
+\nFeatures{} features are heavy-tailed, so the linear models map them to normal scores by rank
+before fitting. (iv) Earnings data are missing for companies that were later delisted
+(\gapNoData{} of validation rows), and a missing-value flag would tell a model about the
+company's future. We fill those gaps with training medians and drop the industry code, which
+costs ridge \drop{\leakCost} of its validation loss.
+
+\input{images/01_eda}
+
+%% =================================================================
+%% Methods
+%% =================================================================
+\section{Methods}
+\label{sec:methods}
+
+\textbf{Models.} The benchmark is per-stock HAR: for each stock, least squares of $y_{i,t}$ on the
+log variance of the last day and its averages over the last week and month. Its pooled variants
+share coefficients across stocks, optionally with stock fixed effects or with market volatility
+added, and GARCH(1,1) \citep{bollerslev1986garch} is the classical alternative on daily
+returns. The pooled machine-learning models use ten feature blocks: the HAR lags, quarterly and
+yearly variance averages, other range-based estimators, returns, liquidity, market and macro
+series, earnings timing, the number of trading days, the 158 price and volume features of the
+Alpha158 set \citep{yang2020qlib}, and a market-state block added in this milestone (the weekly
+change in log VIX and the VIX term spread). Ridge and lasso fit a linear model on all of them;
+gradient-boosted trees \citep{ke2017lightgbm} can find interactions, such as earnings mattering
+more for volatile stocks; and a stack fits the trees to ridge's residuals, so the trees only
+model what a linear model misses.
+
+\textbf{Training and tuning.} Every model is refit each January on all rows whose target week
+has ended, then forecasts the following year (\cref{fig:pipeline}). Penalties, tree size and
+feature blocks were chosen by validation loss only. Log forecasts are converted to variances
+with the smearing factor of \citet{duan1983smearing}.
+
+\textbf{Methods beyond the course (AC209A).} Three parts of this design are not covered in
+class. First, HAR is the domain benchmark. Second, the loss. Realized variance measures the true variance with noise, and
+\citet{patton2011qlike} shows that only a small family of losses ranks forecasts correctly under
+such noise. We use its two standard members: squared error on logs and QLIKE,
+$L = RV/\hat{\sigma}^2 - \log(RV/\hat{\sigma}^2) - 1$, which punishes under-forecasting more, as
+a risk manager would. Third, inference. Forecast errors are correlated across stocks within a
+week and across weeks, so a naive test on \nScored{} rows would be far too confident. We average
+the loss difference over stocks each week and apply the test of \citet{diebold1995dm} to the
+weekly series, with a variance estimate that allows for serial correlation \citep{newey1987hac}
+and a small-sample correction \citep{harvey1997dm}. Because we compare eight models with the
+benchmark, we adjust the p-values with the step-down procedure of \citet{holm1979multiple}, and
+we report the model confidence set of \citet{hansen2011mcs}: the set of models that cannot be
+told apart from the best at the 10\% level, computed with a block bootstrap
+\citep{politis1994stationary}.  In Milestone 3 we also ran factor research from
+quantitative investing (rank information coefficients and genetic programming
+\citep{koza1992gp}) on HAR's errors. It explained where the signal is, but its factors added
+nothing to ridge on validation, so they are not in the final models.
+
+\textbf{Protocol.} The test years were read once. We first ran the whole analysis on the
+validation years with every test response blanked, fixed all choices in one committed configuration, and only then ran it on the test years. The primary claim, fixed in
+advance, is that ridge has lower QLIKE than per-stock HAR.
+
+\input{images/02_pipeline}
+
+%% =================================================================
+%% Results
+%% =================================================================
+\section{Results}
+\label{sec:results}
+\FloatBarrier
+
+\input{images/t01_results}
+
+\textbf{Q1: the pooled models beat per-stock HAR.} On the test years ridge has \drop{\gainRidge} lower QLIKE than per-stock HAR (\qlikeRidge{} against \qlikeHar{}; Holm-adjusted $p$ \holmRidge)
+and \drop{\mseRidge} lower squared error (\cref{tab:results}). Lasso is level with ridge, the trees
+gain \drop{\gainGbt}, and the stack of ridge and trees is best at \drop{\gainStack}. The model confidence
+set at 10\% holds the stack alone: the trees add little to ridge, but they add it steadily
+enough to tell the two apart. The simpler models locate the source of the gain. Pooling HAR
+gains \drop{\gainPooled} and adding market volatility \drop{\gainPooledMarket}, neither significant, so
+the improvement comes from the features and not from pooling as such. GARCH(1,1) is
+\drop{\gainGarch} worse than HAR.
+
+\textbf{Against Milestone 3.} Our Milestone 3 baseline, per-stock HAR, had a validation QLIKE of
+\qlikeHarValid{}, and ridge was \drop{\validRidgeOld} better. Nothing was tuned on the test years,
+yet every pooled model gains more there than on validation (ridge \drop{\gainRidge} against \drop{\validRidge}), and the order of the models is unchanged. Milestone 3's ridge, run unchanged on
+the same test rows, gains \drop{\gainRidgeOld}; the difference to the final ridge is not
+significant. The extensions of this milestone therefore did not raise the level. They made the
+result cleaner (the survivorship flags are gone at a cost of \drop{\leakCost}), added the stack, and
+added the market-state block, which did nothing on validation but cut QLIKE by \drop{\stateEarly} when the model was refit through the 2008 crisis, a check we ran on training years
+because validation holds a single stress week.
+
+\input{images/03_results}
+
+\textbf{Q2: stress weeks.} The gain holds under stress. In calm weeks ridge's QLIKE is
+\calmQRidge{} against \calmQHar{} for per-stock HAR; in the \nStress{} stress weeks it is
+\stressRidge{} against \stressHar{}, a larger gain in points and in percent. The stress weeks
+come in \nEpisodes{} episodes, more than half of them in 2020, so we do not test them as if
+they were independent. Regressing the weekly gap on a stress indicator gives a calm-week gain of
+\calmRidge{} ($p<0.001$) and an additional \extraRidge{} in stress weeks ($p=\extraPRidge$). The
+data support a gain in both regimes; they cannot establish that it is larger under stress
+(\cref{fig:results}). Trees alone gain less under stress (\stressGbt{}). On the training-year
+check through 2008 they failed outright, with a loss almost three times HAR's, because a tree
+cannot forecast a variance above the range it was trained on. This is why ridge, which
+extrapolates, was fixed as the primary model before the test run.
+
+\textbf{Q2: feature blocks.} We refit ridge and the trees ten times, each time without one
+block (\cref{fig:blocks}). Earnings timing is the block that matters: without it ridge's QLIKE
+rises by \drop{\blockRidgeEarnings} and the trees' by \drop{\blockTreesEarnings}. The HAR lags
+follow (\drop{\blockRidgeHar} for ridge). No other block changes ridge's loss by more than about one
+percent. This is not because the other blocks are noise. The range estimators, the long-memory
+averages and Alpha158 all describe recent volatility, so each can be removed and the others
+fill in; earnings timing is the one input nothing else contains. In the weeks before an expected
+announcement, HAR's QLIKE is 0.340 and ridge's 0.189.
+
+\textbf{What the model learned.} Ridge's largest coefficients are on the VIX (positive), the
+3-month VIX (negative) and the stock's own variance at every horizon from a day to a year. The
+trees put 62\% of their split gain on the HAR lags and long-memory averages. Both models keep
+HAR's structure and add two corrections: one for the state of the market and one for scheduled
+news. 
+
+\input{images/04_blocks}
+
+%% =================================================================
+%% Conclusions
+%% =================================================================
+\section{Conclusions and future work}
+\label{sec:conclusion}
+
+A single regularized linear model, pooled over all S\&P 500 stocks, forecasts next week's
+variance better than a HAR model per stock: \drop{\gainRidge} lower QLIKE over eight test years, in
+every year and at every level of the VIX. Trees on its residuals add about one more point. The
+gain comes from many overlapping descriptions of recent volatility, from the state of the
+market, and from knowing when earnings are due. Three ideas did not help: GARCH, the factors
+from our factor research, and trees on their own, which are competitive in calm markets and
+unsafe in a crisis they have not seen.
+
+\textbf{Limitations.} The response is a range-based proxy from daily prices, not realized
+variance from intraday data. Earnings dates are missing for delisted companies (\gapNoDataTest{}
+of test rows); we filled those gaps so that no model can read a company's future from them, and
+those rows do not benefit from earnings timing. Models are refit once a year. The stress
+evidence rests on \nStress{} weeks, and the sample is large US stocks.
+
+\textbf{Future work.} Earnings dates for delisted companies from Compustat; quarterly refits; a
+combination that falls back to ridge when the market state lies outside the trees' training
+range; realized variance from intraday bars as the response.
+
+%% =================================================================
+%% Broader impact
+%% =================================================================
+\section*{Broader impact}
+\label{sec:impact}
+
+Better volatility forecasts help set margins, risk limits and option prices closer to the risk
+actually taken, which benefits ordinary investors through cheaper hedging and fewer forced
+sales. The same forecasts have costs. If many institutions rely on similar models, they will cut
+positions at the same time, and a forecast that looked accurate in calm weeks can add to selling
+pressure in a crisis; our own trees show how a model fails at a stress level it has not seen. A
+forecast is also not a guarantee: a user who reads a point forecast as a bound will take too
+much risk. We report the stress-week results and the limits of the evidence for this reason,
+and we make no claim that the forecasts support a trading strategy. The data are public market
+prices and filings; no personal data are used.
+
+%% =================================================================
+%% Use of Generative AI
+%% =================================================================
+\section*{Use of Generative AI}
+\label{sec:ai}
+
+We used Claude Code \citep{anthropic2026claudecode} throughout the project. It wrote most of the
+package code and tests, and drafted the notebooks, this report and the slides. The group chose
+the question, the data, the models and the evaluation protocol, reviewed and corrected the
+drafts, and verified the results. Every number in this report is computed and exported by the
+submitted notebook.
+
+{\small
+\bibliographystyle{plainnat}
+\bibliography{ref}
+}
+
+%% =================================================================
+%% Appendix
+%% =================================================================
+\appendix
+\section{Block ablation in numbers}
+\label{app:blocks}
+
+\Cref{tab:blocks} gives the numbers behind \cref{fig:blocks}. The validation grids for the
+penalties and the trees, the leak check and the results by year and by VIX level are in
+sections 2 and 4 of the submitted notebook.
+
+\input{images/t02_blocks}
+
+\end{document}

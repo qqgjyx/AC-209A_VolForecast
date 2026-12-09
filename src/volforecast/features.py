@@ -92,6 +92,22 @@ def add_market(
     return w.join(spy, on="week").join(macro, on="week")
 
 
+def add_market_state(w: pd.DataFrame) -> pd.DataFrame:
+    """Add two market-state features from the VIX columns, both known at the Friday close.
+
+    dlog_vix: the change in log VIX since the previous Friday (a shock that level features miss).
+    vix_term: log 3-month VIX minus log VIX; negative when the market expects the stress to pass.
+    """
+    vix = w.groupby("week")[["VIXCLS", "VXVCLS"]].first().sort_index()
+    weeks = pd.date_range(vix.index.min(), vix.index.max(), freq="W-FRI")
+    log_vix = np.log(vix.reindex(weeks))
+    state = pd.DataFrame({
+        "dlog_vix": log_vix["VIXCLS"].diff(),
+        "vix_term": log_vix["VXVCLS"] - log_vix["VIXCLS"],
+    })  # fmt: skip
+    return w.join(state, on="week")
+
+
 def add_earnings(w: pd.DataFrame, events: pd.DataFrame) -> pd.DataFrame:
     """Add earnings timing without look-ahead.
 

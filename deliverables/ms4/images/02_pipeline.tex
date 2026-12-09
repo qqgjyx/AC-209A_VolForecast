@@ -1,0 +1,26 @@
+\begin{figure}[t]
+  \centering\footnotesize
+  \begin{tikzpicture}[font=\footnotesize, node distance=0.3cm and 0.32cm,
+      box/.style={draw=accent, fill=accent!8, rounded corners=2pt, align=center, inner sep=3pt,
+                  minimum height=1.0cm, text width=2.25cm},
+      hot/.style={box, draw=target, fill=target!12},
+      arr/.style={-{Latex[length=2mm]}, thick, black!55}]
+    \node[box] (data) {\textbf{Table}\\ \nRows{} stock-weeks\\ \nFeatures{} features};
+    \node[box, right=of data] (wf) {\textbf{Walk forward}\\ refit each January\\ on all earlier rows};
+    \node[box, right=of wf] (models) {\textbf{Models}\\ HAR, GARCH, ridge,\\ lasso, trees, stack};
+    \node[box, right=of models] (valid) {\textbf{Validation}\\ 2016--2018: choose\\ penalties, blocks};
+    \node[hot, right=of valid] (freeze) {\textbf{Freeze}\\ one configuration,\\ committed};
+    \node[hot, below=0.45cm of freeze] (test) {\textbf{Test once}\\ 2019--2026\\ \nWeeks{} weeks};
+    \node[box, left=of test] (eval) {\textbf{Score}\\ QLIKE and MSE\\ per week};
+    \node[box, left=of eval] (infer) {\textbf{Inference}\\ DM, Holm,\\ confidence set};
+    \node[box, left=of infer] (q2) {\textbf{Blocks}\\ refit without each\\ feature block};
+    \node[box, left=of q2] (regime) {\textbf{Regimes}\\ calm and stress\\ (VIX $\geq 30$)};
+    \foreach \a/\b in {data/wf, wf/models, models/valid, valid/freeze, freeze/test, test/eval,
+                       eval/infer, infer/q2, q2/regime}
+      \draw[arr] (\a) -- (\b);
+  \end{tikzpicture}
+  \caption{The pipeline. Every choice is made on the validation years; the configuration is then
+    frozen and run once on the test years. Orange marks the two steps that protect the test
+    years.}
+  \label{fig:pipeline}
+\end{figure}

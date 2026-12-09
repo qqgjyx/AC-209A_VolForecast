@@ -1,0 +1,31 @@
+\begin{table}[t]
+  \centering\small
+  \setlength{\tabcolsep}{3.2pt}
+  \caption{Test years 2019 to 2026: \nScored{} stock-weeks in \nWeeks{} weeks, the same rows for
+    every model. Lower QLIKE is better. Changes are relative to per-stock HAR; the last
+    validation column repeats the 2016 to 2018 result for comparison. DM is the Diebold-Mariano
+    statistic on weekly mean QLIKE against per-stock HAR, with Holm-adjusted p-values over the
+    eight models. MCS is the p-value of the model confidence set; a model is in the 10\% set if
+    its value is at least 0.10. Calm and stress split the weeks at VIX = 30. Best value per
+    column in bold.}
+  \label{tab:results}
+  \begin{tabular}{lrrrrrrrrr}
+    \toprule
+    & \multicolumn{3}{c}{QLIKE} & \multicolumn{3}{c}{Tests on QLIKE} & MSE & \multicolumn{2}{c}{QLIKE by regime} \\
+    \cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-8}\cmidrule(lr){9-10}
+    Model & test & vs HAR & valid. & DM & Holm $p$ & MCS & vs HAR & calm & stress \\
+    \midrule
+    Per-stock HAR & \qlikeHar & & & & & \mcsHar & & \calmQHar & \stressHar \\
+    Pooled HAR & \qlikePooled & \gainPooled & \validPooled & \dmPooled & \holmPooled & \mcsPooled & \msePooled & \calmQPooled & \stressPooled \\
+    Pooled HAR + FE & \qlikePooledFE & \gainPooledFE & \validPooledFE & \dmPooledFE & \holmPooledFE & \mcsPooledFE & \msePooledFE & \calmQPooledFE & \stressPooledFE \\
+    Pooled HAR + market & \qlikePooledMarket & \gainPooledMarket & \validPooledMarket & \dmPooledMarket & \holmPooledMarket & \mcsPooledMarket & \msePooledMarket & \calmQPooledMarket & \stressPooledMarket \\
+    GARCH(1,1) & \qlikeGarch & \gainGarch & \validGarch & \dmGarch & \holmGarch & \mcsGarch & \mseGarch & \calmQGarch & \stressGarch \\
+    \midrule
+    Lasso & \qlikeLasso & \gainLasso & \validLasso & \dmLasso & \holmLasso & \mcsLasso & \mseLasso & \calmQLasso & \stressLasso \\
+    Trees & \qlikeGbt & \gainGbt & \validGbt & \dmGbt & \holmGbt & \mcsGbt & \mseGbt & \calmQGbt & \stressGbt \\
+    Ridge + trees & \textbf{\qlikeStack} & \textbf{\gainStack} & \validStack & \dmStack & \holmStack & \textbf{\mcsStack} & \textbf{\mseStack} & \textbf{\calmQStack} & \textbf{\stressStack} \\
+    \midrule
+    Ridge (primary) & \qlikeRidge & \gainRidge & \validRidge & \dmRidge & \holmRidge & \mcsRidge & \mseRidge & \calmQRidge & \stressRidge \\
+    \bottomrule
+  \end{tabular}
+\end{table}

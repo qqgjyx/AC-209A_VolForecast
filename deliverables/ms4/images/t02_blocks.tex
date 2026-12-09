@@ -1,0 +1,25 @@
+\begin{table}[h]
+  \centering\small
+  \caption{Change in mean QLIKE on the test years when a model is refit without one feature
+    block, over all weeks and over the \nStress{} stress weeks. Positive values mean the block
+    helps.}
+  \label{tab:blocks}
+  \begin{tabular}{lrrrr}
+    \toprule
+    & \multicolumn{2}{c}{Ridge} & \multicolumn{2}{c}{Trees} \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}
+    Block removed & all weeks & stress & all weeks & stress \\
+    \midrule
+    Earnings timing & \blockRidgeEarnings & \blockRidgeEarningsStress & \blockTreesEarnings & \blockTreesEarningsStress \\
+    HAR lags & \blockRidgeHar & \blockRidgeHarStress & \blockTreesHar & \blockTreesHarStress \\
+    Alpha158 & \blockRidgeAlpha & \blockRidgeAlphaStress & \blockTreesAlpha & \blockTreesAlphaStress \\
+    Long memory & \blockRidgeLongMemory & \blockRidgeLongMemoryStress & \blockTreesLongMemory & \blockTreesLongMemoryStress \\
+    Calendar & \blockRidgeCalendar & \blockRidgeCalendarStress & \blockTreesCalendar & \blockTreesCalendarStress \\
+    Market state & \blockRidgeMarketState & \blockRidgeMarketStateStress & \blockTreesMarketState & \blockTreesMarketStateStress \\
+    Liquidity & \blockRidgeLiquidity & \blockRidgeLiquidityStress & \blockTreesLiquidity & \blockTreesLiquidityStress \\
+    Returns & \blockRidgeReturns & \blockRidgeReturnsStress & \blockTreesReturns & \blockTreesReturnsStress \\
+    Range & \blockRidgeRange & \blockRidgeRangeStress & \blockTreesRange & \blockTreesRangeStress \\
+    Market and macro & \blockRidgeMarket & \blockRidgeMarketStress & \blockTreesMarket & \blockTreesMarketStress \\
+    \bottomrule
+  \end{tabular}
+\end{table}

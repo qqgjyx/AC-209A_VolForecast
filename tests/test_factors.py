@@ -59,3 +59,20 @@ def test_evolve_finds_a_planted_formula():
     more = pd.concat([one, pd.DataFrame({"a": [50.0, 90.0], "b": [0.0, 0.0]})])  # not this frame's
     first = [factors.evolved_factors(programs, f, ["a", "b"], fill).iloc[0, 0] for f in [one, more]]
     assert first[0] == first[1]
+
+
+def test_evolved_block_matches_the_formulas_and_fills_missing_inputs():
+    frame = pd.DataFrame(
+        {
+            "har_q": [-6.0, -6.0],
+            "har_d": [-7.0, -7.0],
+            "har_w": [-6.5, -6.5],
+            "weeks_since_earnings": [4.0, np.nan],
+            "VSTD20": [0.25, 0.0],
+        }
+    )
+    fill = pd.Series({"har_q": 0.0, "har_d": 0.0, "har_w": 0.0, "weeks_since_earnings": 9.0,
+                      "VSTD20": 1.0})  # fmt: skip
+    out = factors.evolved_block(frame, fill)
+    assert out["evolved_1"].tolist() == pytest.approx([1 + 2, 1 + 3])
+    assert out["evolved_2"].tolist() == pytest.approx([-13.0, 1.0])  # protected division at 0

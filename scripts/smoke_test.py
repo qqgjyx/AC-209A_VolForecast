@@ -2,7 +2,7 @@
 
 Usage:
     uv run python scripts/smoke_test.py              # pipeline only, offline, seconds
-    uv run python scripts/smoke_test.py --notebooks  # also executes ms2.ipynb and ms3.ipynb
+    uv run python scripts/smoke_test.py --notebooks  # also executes the three notebooks
 """
 
 import argparse
@@ -16,7 +16,7 @@ from sklearn.linear_model import Ridge
 
 from volforecast import diagnostics, eda, factors, metrics, models, plots
 from volforecast.clean import clean, coverage
-from volforecast.features import build_table, daily_measures, long_memory
+from volforecast.features import add_market_state, build_table, daily_measures, long_memory
 from volforecast.gbt import PooledGBT
 from volforecast.pipeline import walk_forward
 
@@ -89,8 +89,24 @@ def main() -> None:
         assert fig.axes
     print(f"models: ok ({len(fc)} models, {scores.attrs['rows']} forecast rows)")
 
+    # Milestone 4: market state, the stack, Holm, the confidence set and the regime regression
+    state = add_market_state(table.assign(VXVCLS=21.0))
+    assert {"dlog_vix", "vix_term"} <= set(state.columns)
+    stack = models.Stacked(models.pooled_ols(models.HAR), candidates["trees"])
+    fc["stack"] = walk_forward(stack, table, "2020-07-01", "2020-12-31", freq="QS")
+    weekly = metrics.weekly_losses(table["target"], fc, table["week"])
+    kept = metrics.confidence_set(weekly, reps=200)
+    adjusted = metrics.holm(
+        metrics.compare(table["target"], fc, "per-stock HAR", table["week"])["p qlike"]
+    )
+    flag = pd.Series(np.arange(len(weekly)) % 5 == 0, index=weekly.index)
+    regime = metrics.regime_gap(weekly["stack"] - weekly["per-stock HAR"], flag)
+    assert kept.between(0, 1).all() and adjusted.dropna().between(0, 1).all()
+    assert np.isfinite(regime["extra"])
+    print(f"final evaluation: ok ({len(weekly)} weeks, {int(flag.sum())} flagged)")
+
     if args.notebooks:
-        for notebook in ["ms2.ipynb", "ms3.ipynb"]:
+        for notebook in ["ms2.ipynb", "ms3.ipynb", "ms4.ipynb"]:
             cmd = ["jupyter", "nbconvert", "--to", "notebook", "--execute", "--inplace", notebook]
             subprocess.run([sys.executable, "-m", *cmd], check=True, cwd=ROOT)
             print(f"{notebook}: ok")

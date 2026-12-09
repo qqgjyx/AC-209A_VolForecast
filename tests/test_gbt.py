@@ -154,3 +154,10 @@ def test_walk_forward_refits_a_clone_each_year(table):
     assert set(fc["refit"].dt.year) == {2012, 2013}
     assert np.isfinite(fc[["log_pred", "var_pred"]].to_numpy()).all()
     assert not hasattr(m, "booster_")  # walk_forward fit clones, not the model itself
+
+
+def test_blocks_argument_replaces_the_default_blocks(table):
+    blocks = {"HAR": ["har_d", "har_w", "har_m"], "new": ["VIXCLS"]}
+    m = gbt.PooledGBT(**SMALL, blocks=blocks, drop_blocks=("new",)).fit(table, table["target"])
+    assert m.features_ == ["har_d", "har_w", "har_m"]
+    assert clone(m).blocks == blocks

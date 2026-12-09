@@ -47,13 +47,18 @@ SIC2_CODES = [f"{i:02d}" for i in range(100)]  # every two-digit SIC code (fixed
 _CLIP = 30.0  # bound on y, against overflow in the first rounds
 
 
-def feature_columns(columns: Iterable[str], drop_blocks: Iterable[str] = ()) -> list[str]:
-    """The columns of `models.BLOCKS` present in `columns`, in block order`."""
+def feature_columns(
+    columns: Iterable[str],
+    drop_blocks: Iterable[str] = (),
+    blocks: dict[str, list[str]] | None = None,
+) -> list[str]:
+    """The columns of `blocks` (default `models.BLOCKS`) present in `columns`, in block order`."""
+    blocks = BLOCKS if blocks is None else blocks
     drop = set(drop_blocks)
-    if unknown := drop - set(BLOCKS):
+    if unknown := drop - set(blocks):
         raise ValueError(f"unknown blocks: {sorted(unknown)}")
     present = set(columns)
-    return [c for name, cols in BLOCKS.items() if name not in drop for c in cols if c in present]
+    return [c for name, cols in blocks.items() if name not in drop for c in cols if c in present]
 
 
 def design(X: pd.DataFrame, features: Sequence[str]) -> pd.DataFrame:
@@ -125,6 +130,7 @@ class PooledGBT(BaseEstimator, RegressorMixin):
         holdout_weeks: int | None = 52,
         drop_blocks: tuple[str, ...] = (),
         seed: int = 0,
+        blocks: dict[str, list[str]] | None = None,  # default: models.BLOCKS
     ) -> None:
         self.objective = objective
         self.learning_rate = learning_rate
@@ -138,6 +144,7 @@ class PooledGBT(BaseEstimator, RegressorMixin):
         self.holdout_weeks = holdout_weeks
         self.drop_blocks = drop_blocks
         self.seed = seed
+        self.blocks = blocks
 
     def _params(self) -> dict[str, Any]:
         return {
@@ -175,7 +182,7 @@ class PooledGBT(BaseEstimator, RegressorMixin):
         y = np.asarray(y, float)
         keep = np.isfinite(y)
         X, y = X[keep], y[keep]
-        self.features_ = feature_columns(X.columns, self.drop_blocks)
+        self.features_ = feature_columns(X.columns, self.drop_blocks, self.blocks)
         if not self.features_:
             raise ValueError("no feature column of models.BLOCKS in X")
         inner, hold = self.holdout(X["week"])

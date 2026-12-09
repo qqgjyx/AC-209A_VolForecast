@@ -7,6 +7,7 @@ from volforecast.features import (
     OHLCV,
     add_earnings,
     add_market,
+    add_market_state,
     alpha158_weekly,
     build_table,
     daily_measures,
@@ -147,3 +148,20 @@ def test_add_market_lags_next_day_series_by_one_business_day():
     market = pd.DataFrame({"week": fridays, "har_w": -6.0, "ret": 0.0})
     out = add_market(pd.DataFrame({"week": fridays}), market, fred, next_day=["DTB3"])
     assert out["VIXCLS"].tolist() == [4.0, 9.0] and out["DTB3"].tolist() == [3.0, 8.0]
+
+
+def test_market_state_uses_this_and_last_fridays_vix_only():
+    weeks = pd.date_range("2020-01-03", periods=5, freq="W-FRI")
+    w = pd.DataFrame({"ticker": "A", "week": weeks.delete(2), "VIXCLS": [10.0, 20.0, 40.0, 20.0],
+                      "VXVCLS": [20.0, 20.0, 20.0, 40.0]})  # fmt: skip
+    out = add_market_state(pd.concat([w, w.assign(ticker="B")]))
+    a = out[out["ticker"] == "A"].set_index("week")
+    assert a["dlog_vix"].iloc[1] == pytest.approx(np.log(2))
+    assert np.isnan(a["dlog_vix"].iloc[2])  # the Friday before is missing: no two-week change
+    assert a["vix_term"].tolist() == pytest.approx(np.log([2.0, 1.0, 0.5, 2.0]))
+    later = out.assign(VIXCLS=out["VIXCLS"].where(out["week"] < weeks[4], 99.0))
+    assert (
+        add_market_state(later.drop(columns=["dlog_vix", "vix_term"]))["dlog_vix"]
+        .iloc[:2]
+        .equals(out["dlog_vix"].iloc[:2])
+    )
