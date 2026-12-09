@@ -266,7 +266,7 @@ def model_scores(
     ax.axvline(0, color=MUTED, linewidth=1)
     lo, hi = min(s.min(), 0), max(s.max(), 0)
     pad = 0.16 * (hi - lo)  # room for the value labels on both sides
-    better = " (lower is better; hatched: not significant)" if note else ""
+    better = "\n(lower is better; hatched: not significant at 5%)" if note else ""
     ax.set(xlim=(lo - pad, hi + pad), xlabel=f"Mean {loss.upper()} vs {benchmark} (%){better}",
            title=f"{period}: {loss.upper()} against {benchmark}")  # fmt: skip
     ax.grid(axis="y", visible=False)
