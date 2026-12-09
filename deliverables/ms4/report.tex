@@ -74,7 +74,7 @@ with eight test years that no modeling choice has seen.
 For stock $i$ and week $t$ (weeks end on Friday), let $RV_{i,t}$ be the sum of the week's daily
 \citet{garman1980gk} variances, which use each day's open, high, low and close. The response is
 $y_{i,t} = \log RV_{i,t+1}$, and every feature is known at the close of week $t$. We ask two
-questions, unchanged since Milestone 2 except that the test of the second is now explicit.
+questions, both fixed before any model saw the test years.
 
 \textbf{Q1.} Do pooled models on many features (ridge, lasso, gradient-boosted trees) forecast
 better than per-stock HAR on the test years 2019 to 2026?
@@ -125,7 +125,7 @@ added, and GARCH(1,1) \citep{bollerslev1986garch} is the classical alternative o
 returns. The pooled machine-learning models use ten feature blocks: the HAR lags, quarterly and
 yearly variance averages, other range-based estimators, returns, liquidity, market and macro
 series, earnings timing, the number of trading days, the 158 price and volume features of the
-Alpha158 set \citep{yang2020qlib}, and a market-state block added in this milestone (the weekly
+Alpha158 set \citep{yang2020qlib}, and a market-state block (the weekly
 change in log VIX and the VIX term spread). Ridge and lasso fit a linear model on all of them;
 gradient-boosted trees \citep{ke2017lightgbm} can find interactions, such as earnings mattering
 more for volatile stocks; and a stack fits the trees to ridge's residuals, so the trees only
@@ -149,7 +149,7 @@ and a small-sample correction \citep{harvey1997dm}. Because we compare eight mod
 benchmark, we adjust the p-values with the step-down procedure of \citet{holm1979multiple}, and
 we report the model confidence set of \citet{hansen2011mcs}: the set of models that cannot be
 told apart from the best at the 10\% level, computed with a block bootstrap
-\citep{politis1994stationary}.  In Milestone 3 we also ran factor research from
+\citep{politis1994stationary}. On the training years we also ran factor research from
 quantitative investing (rank information coefficients and genetic programming
 \citep{koza1992gp}) on HAR's errors. It explained where the signal is, but its factors added
 nothing to ridge on validation, so they are not in the final models.
@@ -178,11 +178,12 @@ gains \drop{\gainPooled} and adding market volatility \drop{\gainPooledMarket}, 
 the improvement comes from the features and not from pooling as such. GARCH(1,1) is
 \drop{\gainGarch} worse than HAR.
 
-\textbf{Against Milestone 3.} Our Milestone 3 baseline, per-stock HAR, had a validation QLIKE of
-\qlikeHarValid{}, and ridge was \drop{\validRidgeOld} better. Nothing was tuned on the test years,
-yet every pooled model gains more there than on validation (ridge \drop{\gainRidge} against \drop{\validRidge}), and the order of the models is unchanged. Milestone 3's ridge, run unchanged on
+\textbf{Validation against test.} On the validation years per-stock HAR had a QLIKE of
+\qlikeHarValid{}, and a first ridge, on the same blocks without market state and with the
+missing-value flags and industry code, was \drop{\validRidgeOld} better. Nothing was tuned on the test years,
+yet every pooled model gains more there than on validation (ridge \drop{\gainRidge} against \drop{\validRidge}), and the order of the models is unchanged. That first ridge, run unchanged on
 the same test rows, gains \drop{\gainRidgeOld}; the difference to the final ridge is not
-significant. The extensions of this milestone therefore did not raise the level. They made the
+significant. The final changes therefore did not raise the level. They made the
 result cleaner (the survivorship flags are gone at a cost of \drop{\leakCost}), added the stack, and
 added the market-state block, which did nothing on validation but cut QLIKE by \drop{\stateEarly} when the model was refit through the 2008 crisis, a check we ran on training years
 because validation holds a single stress week.

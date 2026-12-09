@@ -10,7 +10,7 @@ About 140 words is one minute.
 | 1 | everyone, then Juntang | names, project | 30 | 0:20 |
 | 2-3 | Juntang | question; data and EDA | 125 | 0:55 |
 | 4 | Simon | models, training, scoring | 85 | 0:40 |
-| 5-6 | Shuo | Q1 on the test years; against Milestone 3 | 135 | 1:00 |
+| 5-6 | Shuo | Q1 on the test years; validation against test | 135 | 1:00 |
 | 7-8 | Ashley | stress weeks; feature blocks | 155 | 1:10 |
 | 9 | Terry | conclusions, limits, future work, AI statement | 95 | 0:45 |
 
@@ -50,8 +50,8 @@ percent better, the stack of ridge and trees 18.9 percent, and both are signific
 correcting for multiple tests. Pooling HAR alone is not significant, and GARCH is worse. So the
 gain comes from the features, not from pooling.
 
-**Slide 6.** How does this compare with Milestone 3? There, on validation, ridge was 15 percent
-better than HAR. On eight test years it had never seen, it is 17.6 percent better, and every
+**Slide 6.** How does this compare with the validation years? When we tuned on 2016 to 2018,
+ridge was 15 percent better than HAR. On eight test years it had never seen, it is 17.6 percent better, and every
 pooled model gains more on test than on validation. So the validation result was not overfit.
 
 ## Slides 7-8: Ashley
