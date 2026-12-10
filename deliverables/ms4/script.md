@@ -1,26 +1,27 @@
 # Milestone 4 video: script and recording checklist
 
-Group 38. Limit 6:00, target about 5:30. Slides: `slides.pdf` (9 pages). Each speaker appears once,
+Group 38. Limit 6:00, target about 5:30. Slides: `slides.pdf` (pages 1 to 9; page 10 is the
+references and page 11 a backup, neither is presented). Each speaker appears once,
 in the order below, on camera while speaking. The text is what the `%% Read:` comments in
 `slides.tex` say; change the wording to your own voice, keep the numbers and the length.
 About 140 words is one minute.
 
 | Slides | Speaker | Topic | Words | Time |
 |---|---|---|---|---|
-| 1 | everyone, then Juntang | names, project | 30 | 0:20 |
+| 1 | Juntang | name, project | 20 | 0:10 |
 | 2-3 | Juntang | question; data and EDA | 125 | 0:55 |
 | 4 | Simon | models, training, scoring | 85 | 0:40 |
 | 5-6 | Shuo | Q1 on the test years; validation against test | 135 | 1:00 |
 | 7-8 | Ashley | stress weeks; feature blocks | 155 | 1:10 |
 | 9 | Terry | conclusions, limits, future work, AI statement | 95 | 0:45 |
 
-## Slide 1: everyone
+## Slide 1: Juntang
 
-Each in turn, about four seconds: "Hi, I'm Juntang." "I'm Simon." "I'm Shuo." "I'm Ashley."
-"I'm Terry."
+We record separately and Terry merges the clips, so everyone starts their own clip with
+"Hi, I'm <name>", with the slides and your face both visible.
 
-**Juntang:** We are group 38, and our project is forecasting next week's volatility for S&P 500
-stocks.
+**Juntang** (on the title slide): Hi, I'm Juntang. We are group 38, and our project is
+forecasting next week's volatility for S&P 500 stocks.
 
 ## Slides 2-3: Juntang
 
@@ -79,15 +80,12 @@ code and drafting, as stated in the report. Thank you.
 
 ## Recording checklist
 
-- One Zoom meeting, everyone's camera on, one person shares `slides.pdf` full screen and records
-  (Record > Record on this computer, "Record active speaker with shared screen").
-- Before recording: each person reads their part once aloud with a timer. Total must be under
-  6:00; if it is over, cut words, do not speed up.
-- During: the speaker's video must be visible next to the slides for their whole part; the
-  sharer advances on "next slide".
-- If one take fails, record again from slide 1; a single clean take is easier than editing.
-  Fallback if schedules do not match: each person records their own part over the same PDF and
-  one person joins the clips in order.
+- Each person records their own clip: a solo Zoom meeting, camera on, share `slides.pdf` full
+  screen (pages 1 to 9 only), Record > Record on this computer. Open with "Hi, I'm <name>".
+- Before recording: read your part once aloud with a timer and keep to the time in the table.
+  The merged video must be under 6:00; if you are over, cut words, do not speed up.
+- During: your video must be visible next to the slides for your whole part.
+- Send the mp4 to Terry, who joins the clips in order: Juntang, Simon, Shuo, Ashley, Terry.
 - After: check the file length (under 6:00) and that all five faces appear. Upload to YouTube as
   **Unlisted** (not Private), or to Drive with "anyone with the link can view". Open the link in
   a private browser window to confirm it plays without signing in.
