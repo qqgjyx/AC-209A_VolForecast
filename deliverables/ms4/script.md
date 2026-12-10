@@ -1,6 +1,7 @@
 # Milestone 4 video: script and recording checklist
 
-Group 38. Limit 6:00, target about 5:30. Slides: `slides.pdf` (9 pages). Each speaker appears once,
+Group 38. Limit 6:00, target about 5:30. Slides: `slides.pdf` (pages 1 to 9; page 10 is the
+references and page 11 a backup, neither is presented). Each speaker appears once,
 in the order below, on camera while speaking. The text is what the `%% Read:` comments in
 `slides.tex` say; change the wording to your own voice, keep the numbers and the length.
 About 140 words is one minute.
@@ -16,11 +17,11 @@ About 140 words is one minute.
 
 ## Slide 1: everyone
 
-Each in turn, about four seconds: "Hi, I'm Juntang." "I'm Simon." "I'm Shuo." "I'm Ashley."
-"I'm Terry."
+We record separately and Terry merges the clips, so everyone starts their own clip with
+"Hi, I'm <name>", with the slides and your face both visible.
 
-**Juntang:** We are group 38, and our project is forecasting next week's volatility for S&P 500
-stocks.
+**Juntang** (on the title slide): Hi, I'm Juntang. We are group 38, and our project is
+forecasting next week's volatility for S&P 500 stocks.
 
 ## Slides 2-3: Juntang
 
